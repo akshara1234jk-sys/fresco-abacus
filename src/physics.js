@@ -31,6 +31,7 @@ export class PhysicsWorld {
     this.restitution = 0.42;
     this.draggedBead = null;
     this.draggedTile = null;
+    this.checkpoint = null;
     this.dragOffsetX = 0;
     this.lastDragX = 0;
     this.lastDragTime = 0;
@@ -414,6 +415,46 @@ export class PhysicsWorld {
     if (!target) return false;
     target.vx += direction * 560;
     this.propagateNetworkImpulse(rodIndex, direction * 240);
+    return true;
+  }
+
+  /**
+   * Saves a ledger checkpoint of current bead positions, rod values, and dryness.
+   */
+  saveCheckpoint() {
+    this.checkpoint = {
+      rods: this.rods.map((r) => ({
+        index: r.index,
+        value: r.value,
+        label: r.label,
+        dryness: r.dryness,
+        locked: r.locked,
+      })),
+      beads: this.beads.map((b) => ({ id: b.id, x: b.x })),
+    };
+    return true;
+  }
+
+  /**
+   * Restores the previously saved ledger checkpoint.
+   */
+  restoreCheckpoint() {
+    if (!this.checkpoint) return false;
+    for (const saved of this.checkpoint.rods) {
+      const rod = this.rods[saved.index];
+      if (!rod) continue;
+      rod.value = saved.value;
+      rod.label = saved.label;
+      rod.dryness = saved.dryness;
+      rod.locked = saved.locked;
+    }
+    for (const saved of this.checkpoint.beads) {
+      const bead = this.beads.find((b) => b.id === saved.id);
+      if (bead) {
+        bead.x = saved.x;
+        bead.vx = 0;
+      }
+    }
     return true;
   }
 

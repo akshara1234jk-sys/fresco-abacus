@@ -12,6 +12,7 @@ const hudTarget = document.getElementById('hud-target');
 const hudCurrent = document.getElementById('hud-current');
 const hudMoves = document.getElementById('hud-moves');
 const hudHint = document.getElementById('hud-hint');
+const btnCheckpoint = document.getElementById('btn-checkpoint');
 const btnPause = document.getElementById('btn-pause');
 const btnTilt = document.getElementById('btn-tilt');
 const btnReset = document.getElementById('btn-reset');
@@ -141,6 +142,17 @@ window.addEventListener('keydown', (event) => {
   if (event.repeat) return;
   const key = event.key.toLowerCase();
 
+  if (key === 'c') {
+    world.saveCheckpoint();
+    btnCheckpoint.textContent = 'Restore';
+    return;
+  }
+  if (key === 'v') {
+    if (world.restoreCheckpoint()) {
+      state.setSum(world.computeSum());
+    }
+    return;
+  }
   if (key === 'p') {
     state.togglePause();
     return;
@@ -178,6 +190,17 @@ window.addEventListener('keydown', (event) => {
 });
 
 // UI controls
+btnCheckpoint.addEventListener('click', () => {
+  if (!world.checkpoint) {
+    world.saveCheckpoint();
+    btnCheckpoint.textContent = 'Restore';
+  } else {
+    world.restoreCheckpoint();
+    state.setSum(world.computeSum());
+    world.checkpoint = null;
+    btnCheckpoint.textContent = 'Save';
+  }
+});
 btnPause.addEventListener('click', () => state.togglePause());
 btnTilt.addEventListener('click', () => state.cycleTilt());
 btnReset.addEventListener('click', () => {
