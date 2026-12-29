@@ -1,13 +1,18 @@
 import { PhysicsWorld } from './physics.js';
-import { PuzzleState } from './puzzle.js';
+import { GameState } from './state.js';
 import { FrescoRenderer } from './renderer.js';
 
+const FIXED_DT = 1 / 60;
+const MAX_FRAME_DT = 0.05;
+
 const canvas = document.getElementById('game-canvas');
+const ctx = canvas.getContext('2d');
 const hudLevel = document.getElementById('hud-level');
 const hudTarget = document.getElementById('hud-target');
 const hudCurrent = document.getElementById('hud-current');
 const hudMoves = document.getElementById('hud-moves');
 const hudHint = document.getElementById('hud-hint');
+const btnPause = document.getElementById('btn-pause');
 const btnTilt = document.getElementById('btn-tilt');
 const btnReset = document.getElementById('btn-reset');
 const btnNext = document.getElementById('btn-next');
@@ -16,47 +21,61 @@ const winSummary = document.getElementById('win-summary');
 const btnWinNext = document.getElementById('btn-win-next');
 
 const world = new PhysicsWorld();
-const puzzle = new PuzzleState();
+const state = new GameState();
 const renderer = new FrescoRenderer(canvas);
 
 let viewW = window.innerWidth;
 let viewH = window.innerHeight;
-let tiltMode = 0; // 0: off, 1: right, -1: left
-let lastTime = performance.now();
+let rafId = 0;
+let lastTime = 0;
+let accumulator = 0;
 
+/**
+ * Responsive DPR-aware canvas scaling.
+ */
 function resizeCanvas() {
+  const rect = canvas.parentElement.getBoundingClientRect();
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  viewW = window.innerWidth;
-  viewH = window.innerHeight;
+  viewW = Math.max(1, Math.floor(rect.width));
+  viewH = Math.max(1, Math.floor(rect.height));
+
   canvas.width = Math.floor(viewW * dpr);
   canvas.height = Math.floor(viewH * dpr);
   canvas.style.width = `${viewW}px`;
   canvas.style.height = `${viewH}px`;
-  canvas.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
   world.resize(viewW, viewH);
 }
 
-function loadCurrentLevel() {
-  const level = puzzle.currentLevel;
-  world.loadLevel(level, viewW, viewH);
-  winBanner.hidden = true;
-  btnNext.disabled = true;
-  hudHint.textContent = level.hint;
-  updateHud();
-}
+/**
+ * Reactive UI sync driven exclusively by centralized GameState.
+ */
+state.subscribe((snap) => {
+  hudLevel.textContent = String(snap.levelId);
+  hudTarget.textContent = String(snap.targetSum);
+  hudCurrent.textContent = String(snap.currentSum);
+  hudMoves.textContent = String(snap.moves);
+  hudHint.textContent = snap.phase === 'paused' ? 'Paused — press P or click Resume.' : snap.hint;
 
-function updateHud() {
-  const sum = world.computeSum();
-  hudLevel.textContent = String(puzzle.currentLevel.id);
-  hudTarget.textContent = String(puzzle.currentLevel.target);
-  hudCurrent.textContent = String(sum);
-  hudMoves.textContent = String(puzzle.moves);
+  btnPause.textContent = snap.phase === 'paused' ? 'Resume' : 'Pause';
+  btnPause.disabled = snap.phase === 'solved';
 
-  if (puzzle.checkSolution(sum)) {
-    btnNext.disabled = false;
-    winSummary.textContent = `Solved in ${puzzle.moves} move${puzzle.moves === 1 ? '' : 's'}.`;
-    winBanner.hidden = false;
+  btnTilt.textContent =
+    snap.tiltMode === 0 ? 'Tilt: Off' : snap.tiltMode === 1 ? 'Tilt: Right' : 'Tilt: Left';
+  world.gravityTilt = snap.tiltMode * 0.45;
+
+  const isSolved = snap.phase === 'solved';
+  btnNext.disabled = !isSolved;
+  winBanner.hidden = !isSolved;
+  if (isSolved) {
+    winSummary.textContent = `Solved in ${snap.moves} move${snap.moves === 1 ? '' : 's'}.`;
   }
+});
+
+function loadCurrentLevel() {
+  world.loadLevel(state.currentLevel, viewW, viewH);
+  state.setSum(world.computeSum());
 }
 
 function getPointerPos(event) {
@@ -67,70 +86,124 @@ function getPointerPos(event) {
   };
 }
 
+// Mouse / touch pointer handling
 canvas.addEventListener('pointerdown', (event) => {
-  if (puzzle.solved) return;
+  if (state.data.phase !== 'playing') return;
   const pos = getPointerPos(event);
   if (world.startDrag(pos.x, pos.y)) {
+    state.patch({ selectedRod: world.draggedBead.rodIndex });
     canvas.setPointerCapture(event.pointerId);
   }
 });
 
 canvas.addEventListener('pointermove', (event) => {
-  if (!world.draggedBead) return;
+  if (!world.draggedBead || state.data.phase !== 'playing') return;
   const pos = getPointerPos(event);
   world.moveDrag(pos.x);
 });
 
 function releaseDrag() {
   if (world.endDrag()) {
-    puzzle.registerMove();
-    updateHud();
+    state.registerMove();
+    state.setSum(world.computeSum());
   }
 }
 
 canvas.addEventListener('pointerup', releaseDrag);
 canvas.addEventListener('pointercancel', releaseDrag);
 
-btnTilt.addEventListener('click', () => {
-  tiltMode = tiltMode === 0 ? 1 : tiltMode === 1 ? -1 : 0;
-  world.gravityTilt = tiltMode * 0.45;
-  btnTilt.textContent = tiltMode === 0 ? 'Tilt: Off' : tiltMode === 1 ? 'Tilt: Right' : 'Tilt: Left';
+// Keyboard input handling
+window.addEventListener('keydown', (event) => {
+  if (event.repeat) return;
+  const key = event.key.toLowerCase();
+
+  if (key === 'p') {
+    state.togglePause();
+    return;
+  }
+  if (key === 'r') {
+    state.resetLevel();
+    loadCurrentLevel();
+    return;
+  }
+  if (key === 't') {
+    state.cycleTilt();
+    return;
+  }
+  if ((key === 'n' || key === 'enter') && state.data.phase === 'solved') {
+    state.nextLevel();
+    loadCurrentLevel();
+    return;
+  }
+
+  if (state.data.phase !== 'playing') return;
+
+  if (key === 'arrowup' || key === 'w') {
+    event.preventDefault();
+    state.selectRod(-1);
+  } else if (key === 'arrowdown' || key === 's') {
+    event.preventDefault();
+    state.selectRod(1);
+  } else if (key === 'arrowleft' || key === 'a') {
+    event.preventDefault();
+    if (world.nudgeRod(state.data.selectedRod, -1)) state.registerMove();
+  } else if (key === 'arrowright' || key === 'd' || key === ' ') {
+    event.preventDefault();
+    if (world.nudgeRod(state.data.selectedRod, 1)) state.registerMove();
+  }
 });
 
+// UI controls
+btnPause.addEventListener('click', () => state.togglePause());
+btnTilt.addEventListener('click', () => state.cycleTilt());
 btnReset.addEventListener('click', () => {
-  puzzle.reset();
+  state.resetLevel();
   loadCurrentLevel();
 });
 
 function goNextLevel() {
-  puzzle.nextLevel();
+  state.nextLevel();
   loadCurrentLevel();
 }
 
 btnNext.addEventListener('click', goNextLevel);
 btnWinNext.addEventListener('click', goNextLevel);
 
+// Observe container and window resize
+const resizeObserver = new ResizeObserver(resizeCanvas);
+resizeObserver.observe(canvas.parentElement);
 window.addEventListener('resize', resizeCanvas);
 
-function loop(now) {
-  const dt = Math.min((now - lastTime) / 1000, 0.05);
+/**
+ * Main animation loop with fixed-timestep physics accumulator.
+ */
+function frame(now) {
+  const frameDt = Math.min((now - lastTime) / 1000, MAX_FRAME_DT);
   lastTime = now;
 
-  world.step(dt);
-  renderer.render(world, puzzle, viewW, viewH, dt);
-  hudCurrent.textContent = String(world.computeSum());
-
-  if (!puzzle.solved) {
-    if (puzzle.checkSolution(world.computeSum())) {
-      btnNext.disabled = false;
-      winSummary.textContent = `Solved in ${puzzle.moves} move${puzzle.moves === 1 ? '' : 's'}.`;
-      winBanner.hidden = false;
+  if (state.data.phase === 'playing') {
+    accumulator += frameDt;
+    while (accumulator >= FIXED_DT) {
+      world.step(FIXED_DT);
+      accumulator -= FIXED_DT;
     }
+    state.setSum(world.computeSum());
   }
 
-  requestAnimationFrame(loop);
+  renderer.render(world, state.data, viewW, viewH, frameDt);
+  rafId = requestAnimationFrame(frame);
 }
 
-resizeCanvas();
-loadCurrentLevel();
-requestAnimationFrame(loop);
+function start() {
+  resizeCanvas();
+  loadCurrentLevel();
+  lastTime = performance.now();
+  rafId = requestAnimationFrame(frame);
+}
+
+start();
+
+window.addEventListener('beforeunload', () => {
+  cancelAnimationFrame(rafId);
+  resizeObserver.disconnect();
+});
