@@ -12,6 +12,9 @@ const hudTarget = document.getElementById('hud-target');
 const hudCurrent = document.getElementById('hud-current');
 const hudMoves = document.getElementById('hud-moves');
 const hudScore = document.getElementById('hud-score');
+const hudTide = document.getElementById('hud-tide');
+const hudDry = document.getElementById('hud-dry');
+const hudLock = document.getElementById('hud-lock');
 const hudHint = document.getElementById('hud-hint');
 const btnCheckpoint = document.getElementById('btn-checkpoint');
 const btnPause = document.getElementById('btn-pause');
@@ -261,6 +264,22 @@ function frame(now) {
       : 0;
     state.setSum(world.computeSum(), avgDryness);
     updateTutorialHint();
+
+    // Update live telemetry HUD
+    hudTide.textContent =
+      world.tidePhase === 'slack' ? 'Slack' : world.tidePhase === 'flood' ? 'Flood →' : '← Ebb';
+    hudDry.textContent = `${Math.round(avgDryness * 100)}%`;
+
+    let minRemaining = Infinity;
+    for (const r of world.rods) {
+      if (r.locked || r.dryRate <= 0) continue;
+      minRemaining = Math.min(minRemaining, (1 - r.dryness) / r.dryRate);
+    }
+    hudLock.textContent = world.rods.every((r) => r.locked)
+      ? 'Locked'
+      : Number.isFinite(minRemaining)
+        ? `${Math.ceil(minRemaining)}s`
+        : 'Calm';
   }
 
   renderer.render(world, state.data, viewW, viewH, frameDt);
