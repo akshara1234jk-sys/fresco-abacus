@@ -410,6 +410,24 @@ export class FrescoRenderer {
   }
 
   drawRods(ctx, world, selectedRod = -1) {
+    // Draw interconnected network links between coupled rods
+    if (world.links && world.links.length > 0) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(200, 143, 50, 0.55)';
+      ctx.lineWidth = 2.5;
+      for (const link of world.links) {
+        const ra = world.rods[link.a];
+        const rb = world.rods[link.b];
+        if (!ra || !rb) continue;
+        const x = world.frame.x - 24;
+        ctx.beginPath();
+        ctx.moveTo(world.frame.x - 16, ra.y);
+        ctx.bezierCurveTo(x - 12, ra.y, x - 12, rb.y, world.frame.x - 16, rb.y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     for (const rod of world.rods) {
       const isSelected = rod.index === selectedRod;
 

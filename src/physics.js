@@ -1,7 +1,8 @@
 /**
  * Lightweight 2D rod-constrained physics engine for the Fresco Abacus.
  * Beads slide along horizontal bronze rods with velocity, damping,
- * optional gravity tilt, and elastic bead-to-bead collisions.
+ * kinetic sliding friction, optional gravity tilt, elastic bead-to-bead
+ * collisions, draggable value tiles, and interconnected rod network impulses.
  */
 
 const BEAD_COLORS = [
@@ -18,6 +19,7 @@ export class PhysicsWorld {
     this.frame = { x: 0, y: 0, w: 600, h: 360, padding: 36 };
     this.rods = [];
     this.beads = [];
+    this.links = []; // connected rod pairs: [{ a, b, factor }]
     this.gravityTilt = 0; // -1..1 horizontal gravity bias
     this.damping = 0.94;
     this.slidingFriction = 190; // constant kinetic friction (px/s²) along bronze rods
@@ -29,9 +31,6 @@ export class PhysicsWorld {
     this.lastDragTime = 0;
   }
 
-  /**
-   * Recomputes the centered abacus frame and rod positions for a given viewport.
-   */
   resize(viewW, viewH) {
     const maxW = Math.min(viewW * 0.86, 860);
     const maxH = Math.min(viewH * 0.56, 440);
@@ -61,6 +60,7 @@ export class PhysicsWorld {
         : this.frame.y + this.frame.h / 2;
       rod.xStart = newLeft;
       rod.xEnd = newLeft + newSpan;
+      rod.dividerX = newLeft + newSpan * 0.5;
     }
 
     const radius = this.computeBeadRadius(rodCount);
@@ -80,14 +80,12 @@ export class PhysicsWorld {
     return Math.max(14, Math.min(28, byHeight, byWidth));
   }
 
-  /**
-   * Builds rods and beads from a level specification.
-   * Each rod has `value` (place value), `count` (total beads), and `active` (beads starting on the right).
-   */
   loadLevel(level, viewW, viewH) {
     this.rods = [];
     this.beads = [];
+    this.links = [];
     this.draggedBead = null;
+    this.draggedTile = null;
 
     this.resize(viewW, viewH);
 
@@ -120,13 +118,9 @@ export class PhysicsWorld {
 
       for (let b = 0; b < spec.count; b++) {
         const isRight = b >= inactiveCount;
-        let bx;
-        if (isRight) {
-          const rightIdx = spec.count - 1 - b;
-          bx = xEnd - radius - rightIdx * (radius * 2 + gap);
-        } else {
-          bx = xStart + radius + b * (radius * 2 + gap);
-        }
+        const bx = isRight
+          ? xEnd - radius - (spec.count - 1 - b) * (radius * 2 + gap)
+          : xStart + radius + b * (radius * 2 + gap);
 
         this.beads.push({
           id: `${rIdx}-${b}`,
@@ -141,11 +135,32 @@ export class PhysicsWorld {
         });
       }
     });
+
+    // Connect adjacent rods into an interconnected abacus network
+    for (let i = 0; i < this.rods.length - 1; i++) {
+      this.links.push({ a: i, b: i + 1, factor: 0.45 });
+    }
   }
 
   /**
-   * Advances physics simulation by dt seconds.
+   * Propagates a sympathetic physics impulse to rods connected to `sourceRodIndex`.
    */
+  propagateNetworkImpulse(sourceRodIndex, impulseVx) {
+    for (const link of this.links) {
+      let targetIdx = -1;
+      if (link.a === sourceRodIndex) targetIdx = link.b;
+      else if (link.b === sourceRodIndex) targetIdx = link.a;
+      if (targetIdx === -1) continue;
+
+      const coupledVx = impulseVx * link.factor;
+      for (const bead of this.beads) {
+        if (bead.rodIndex === targetIdx) {
+          bead.vx += coupledVx;
+        }
+      }
+    }
+  }
+
   step(dt) {
     const clampedDt = Math.min(dt, 0.05);
     const gravityAccel = this.gravityTilt * 420;
@@ -155,7 +170,6 @@ export class PhysicsWorld {
       if (bead === this.draggedBead) continue;
       bead.vx += gravityAccel * clampedDt;
 
-      // Apply kinetic sliding friction opposing motion on the bronze rod
       if (bead.vx !== 0) {
         const frictionStep = this.slidingFriction * clampedDt;
         if (Math.abs(bead.vx) <= frictionStep && Math.abs(gravityAccel) < this.slidingFriction * 0.6) {
@@ -170,7 +184,7 @@ export class PhysicsWorld {
       bead.x += bead.vx * clampedDt;
     }
 
-    // Resolve wall clamps and bead-to-bead collisions per rod (multiple passes for stability)
+    // Resolve wall clamps and bead-to-bead collisions per rod
     const passes = 4;
     for (let p = 0; p < passes; p++) {
       for (let r = 0; r < this.rods.length; r++) {
@@ -179,7 +193,6 @@ export class PhysicsWorld {
           .filter((b) => b.rodIndex === r)
           .sort((a, b) => a.order - b.order);
 
-        // Pairwise separation + impulse
         for (let i = 0; i < row.length - 1; i++) {
           const a = row[i];
           const b = row[i + 1];
@@ -207,7 +220,6 @@ export class PhysicsWorld {
           }
         }
 
-        // Left & right frame bounds
         for (const bead of row) {
           const minX = rod.xStart + bead.radius;
           const maxX = rod.xEnd - bead.radius;
@@ -224,9 +236,6 @@ export class PhysicsWorld {
     }
   }
 
-  /**
-   * Picks a draggable number tile on the left edge of a rod.
-   */
   pickTile(px, py) {
     const tx = this.frame.x - 4;
     for (const rod of this.rods) {
@@ -239,10 +248,6 @@ export class PhysicsWorld {
     return null;
   }
 
-  /**
-   * Cycles a rod's numerical value tile (1 → 2 → 5 → 10 → 20 → 1)
-   * and sends a gentle tactile impulse through the connected beads on that rod.
-   */
   cycleTileValue(rodIndex) {
     const rod = this.rods[rodIndex];
     if (!rod) return false;
@@ -256,6 +261,7 @@ export class PhysicsWorld {
         bead.vx += (bead.x >= rod.dividerX ? 1 : -1) * 45;
       }
     }
+    this.propagateNetworkImpulse(rodIndex, 90);
     return true;
   }
 
@@ -270,7 +276,6 @@ export class PhysicsWorld {
     if (!this.draggedTile) return false;
     const { rodIndex, startY } = this.draggedTile;
 
-    // Restrict vertical tile travel to the abacus scaffold boundaries
     const minY = this.frame.y + this.frame.padding;
     const maxY = this.frame.y + this.frame.h - this.frame.padding;
     const clampedY = Math.max(minY, Math.min(maxY, py));
@@ -278,7 +283,7 @@ export class PhysicsWorld {
     if (Math.abs(clampedY - startY) > 10) {
       this.draggedTile.moved = true;
     }
-    // Check if dragged across another rod's vertical position to swap numerical values
+
     const targetRod = this.rods.find((r) => Math.abs(clampedY - r.y) < 22 && r.index !== rodIndex);
     if (targetRod) {
       const src = this.rods[rodIndex];
@@ -306,9 +311,6 @@ export class PhysicsWorld {
     return { ended: true, cycled: false };
   }
 
-  /**
-   * Returns the bead under the given canvas coordinates, or null.
-   */
   pickBead(px, py) {
     for (let i = this.beads.length - 1; i >= 0; i--) {
       const b = this.beads[i];
@@ -352,14 +354,13 @@ export class PhysicsWorld {
     if (!this.draggedBead) return false;
     const bead = this.draggedBead;
     bead.vx = Math.max(-900, Math.min(900, bead.vx * 0.7));
+    if (Math.abs(bead.vx) > 220) {
+      this.propagateNetworkImpulse(bead.rodIndex, bead.vx * 0.35);
+    }
     this.draggedBead = null;
     return true;
   }
 
-  /**
-   * Nudges the nearest bead on the given rod toward the left (-1) or right (+1)
-   * using a physics impulse, supporting keyboard-driven play.
-   */
   nudgeRod(rodIndex, direction) {
     const rod = this.rods[rodIndex];
     if (!rod) return false;
@@ -374,12 +375,10 @@ export class PhysicsWorld {
     const target = candidate || (direction > 0 ? row[row.length - 1] : row[0]);
     if (!target) return false;
     target.vx += direction * 560;
+    this.propagateNetworkImpulse(rodIndex, direction * 240);
     return true;
   }
 
-  /**
-   * Counts beads resting on the right (active) half of each rod and computes the total sum.
-   */
   computeSum() {
     let total = 0;
     for (const rod of this.rods) {
@@ -393,10 +392,6 @@ export class PhysicsWorld {
     return total;
   }
 
-  /**
-   * Continuously evaluates tile values, individual rod/column totals,
-   * and compares the aggregate total against a target ledger value.
-   */
   evaluateLedger(targetSum = 0, columnCount = 6) {
     const rodTotals = [];
     const columnTotals = Array.from({ length: columnCount }, (_, colIndex) => ({
