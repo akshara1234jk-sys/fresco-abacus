@@ -196,6 +196,24 @@ window.addEventListener('resize', resizeCanvas);
 /**
  * Main animation loop with fixed-timestep physics accumulator.
  */
+function updateTutorialHint() {
+  if (!state.currentLevel.tutorial || state.data.phase !== 'playing') return;
+  const ledger = world.evaluateLedger(state.data.targetSum);
+  if (ledger.balanced) {
+    state.patch({ hint: 'Step 3/3: Ledger balanced! Click Continue or press Enter.' });
+  } else if (ledger.sum > ledger.targetSum) {
+    state.patch({
+      hint: `Too high (${ledger.sum}/${ledger.targetSum}). Slide beads back left to reduce by ${ledger.sum - ledger.targetSum}.`,
+    });
+  } else if (ledger.rodTotals[0]?.activeCount === 0) {
+    state.patch({ hint: 'Step 1/3: Slide one bead on the 5 rod right of the center line.' });
+  } else {
+    state.patch({
+      hint: `Step 2/3: Now slide ${ledger.delta} bead${ledger.delta === 1 ? '' : 's'} on the 1 rod to reach ${ledger.targetSum}.`,
+    });
+  }
+}
+
 function frame(now) {
   const frameDt = Math.min((now - lastTime) / 1000, MAX_FRAME_DT);
   lastTime = now;
@@ -207,6 +225,7 @@ function frame(now) {
       accumulator -= FIXED_DT;
     }
     state.setSum(world.computeSum());
+    updateTutorialHint();
   }
 
   renderer.render(world, state.data, viewW, viewH, frameDt);

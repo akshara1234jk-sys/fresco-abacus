@@ -6,7 +6,10 @@ export const LEVELS = [
   {
     id: 1,
     target: 7,
-    hint: 'Slide beads to the right side of the center line to sum 7.',
+    tutorial: true,
+    tideStrength: 0,
+    dryRateScale: 0,
+    hint: 'Step 1/3: Slide one bead on the 5 rod to the right side.',
     rods: [
       { label: '5', value: 5, count: 2, active: 0 },
       { label: '1', value: 1, count: 5, active: 0 },

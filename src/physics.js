@@ -95,6 +95,11 @@ export class PhysicsWorld {
     this.resize(viewW, viewH);
 
     const rodCount = level.rods.length;
+    const dryScale = level.dryRateScale ?? 1;
+    this.tideStrength = level.tideStrength ?? 140;
+    this.tideForce = 0;
+    this.tideTime = 0;
+    this.tidePhase = this.tideStrength === 0 ? 'slack' : 'flood';
     const usableH = this.frame.h - this.frame.padding * 2;
     const stepY = rodCount > 1 ? usableH / (rodCount - 1) : 0;
     const xStart = this.frame.x + this.frame.padding;
@@ -116,7 +121,7 @@ export class PhysicsWorld {
         label: spec.label ?? String(spec.value),
         dividerX: xStart + (xEnd - xStart) * 0.5,
         dryness: 0, // 0 = wet plaster, 1 = fully cured/locked
-        dryRate: 0.012 + rIdx * 0.004, // staggered curing per rod
+        dryRate: (0.012 + rIdx * 0.004) * dryScale, // staggered curing per rod
         locked: false,
       });
 
