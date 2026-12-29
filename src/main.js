@@ -22,6 +22,11 @@ const btnTilt = document.getElementById('btn-tilt');
 const btnReset = document.getElementById('btn-reset');
 const btnNext = document.getElementById('btn-next');
 const winBanner = document.getElementById('win-banner');
+const mainMenu = document.getElementById('main-menu');
+const btnPlay = document.getElementById('btn-play');
+const btnInstructions = document.getElementById('btn-instructions');
+const instructionsPanel = document.getElementById('instructions-panel');
+const levelSelect = document.getElementById('level-select');
 const winBadge = document.getElementById('win-badge');
 const winTitle = document.getElementById('win-title');
 const winSummary = document.getElementById('win-summary');
@@ -347,6 +352,31 @@ function frame(now) {
   renderer.render(world, state.data, viewW, viewH, frameDt);
   rafId = requestAnimationFrame(frame);
 }
+
+function startLevel(index) {
+  state.patch({
+    phase: 'playing',
+    failReason: '',
+    levelIndex: index,
+    moves: 0,
+    currentSum: 0,
+    selectedRod: 0,
+  });
+  const level = state.currentLevel;
+  state.patch({ targetSum: level.target, hint: level.hint });
+  mainMenu.hidden = true;
+  loadCurrentLevel();
+}
+
+btnPlay.addEventListener('click', () => startLevel(0));
+btnInstructions.addEventListener('click', () => {
+  instructionsPanel.hidden = !instructionsPanel.hidden;
+});
+levelSelect.addEventListener('click', (event) => {
+  const btn = event.target.closest('button[data-level]');
+  if (!btn) return;
+  startLevel(Number(btn.dataset.level));
+});
 
 function start() {
   resizeCanvas();

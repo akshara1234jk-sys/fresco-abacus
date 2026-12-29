@@ -200,6 +200,115 @@ button:disabled {
   background: #386082;
 }
 
+.menu-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: radial-gradient(circle at 50% 35%, rgba(238, 228, 209, 0.86), rgba(92, 64, 44, 0.56));
+  backdrop-filter: blur(5px);
+  z-index: 20;
+}
+
+.menu-overlay[hidden] {
+  display: none;
+}
+
+.menu-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  max-width: 480px;
+  width: 100%;
+  padding: 28px 30px;
+  border-radius: 16px;
+  background: rgba(247, 241, 229, 0.96);
+  border: 1px solid var(--panel-border);
+  box-shadow: 0 24px 60px rgba(43, 33, 24, 0.3);
+  text-align: center;
+}
+
+.menu-title {
+  font-family: var(--font-serif);
+  font-size: 2rem;
+  letter-spacing: 0.02em;
+}
+
+.menu-subtitle {
+  color: var(--ink-muted);
+  font-size: 0.94rem;
+  line-height: 1.4;
+}
+
+.menu-actions {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  justify-content: center;
+}
+
+.btn-primary {
+  background: var(--terracotta);
+  color: #fdf7ec;
+  border-color: rgba(115, 48, 33, 0.4);
+  min-width: 130px;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: #c76249;
+}
+
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  width: 100%;
+}
+
+.level-grid button {
+  padding: 8px 4px;
+  font-size: 0.78rem;
+  line-height: 1.25;
+}
+
+.level-grid small {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.instructions-panel {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(223, 208, 180, 0.45);
+  border: 1px solid var(--panel-border);
+  text-align: left;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.instructions-panel h3 {
+  font-family: var(--font-serif);
+  font-size: 0.95rem;
+  margin-bottom: 6px;
+}
+
+.instructions-panel ul {
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.instructions-panel code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(43, 33, 24, 0.08);
+  font-size: 0.78rem;
+}
+
 .win-banner {
   position: absolute;
   inset: 0;

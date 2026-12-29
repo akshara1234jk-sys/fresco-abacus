@@ -63,6 +63,35 @@
       </div>
     </footer>
 
+    <div id="main-menu" class="menu-overlay">
+      <div class="menu-card">
+        <span class="badge">G1261</span>
+        <h2 class="menu-title">Fresco Abacus</h2>
+        <p class="menu-subtitle">Balance the Renaissance dome ledger before the lime plaster cures.</p>
+
+        <div class="menu-actions">
+          <button id="btn-play" class="btn-primary" type="button">Play</button>
+          <button id="btn-instructions" type="button">Instructions</button>
+        </div>
+
+        <div id="level-select" class="level-grid" aria-label="Level selection">
+          <button type="button" data-level="0">Level 1<br /><small>Tutorial</small></button>
+          <button type="button" data-level="1">Level 2<br /><small>Linked</small></button>
+          <button type="button" data-level="2">Level 3<br /><small>Tides</small></button>
+          <button type="button" data-level="3">Level 4<br /><small>Rapid</small></button>
+          <button type="button" data-level="4">Level 5<br /><small>Dome</small></button>
+        </div>
+
+        <div id="instructions-panel" class="instructions-panel" hidden>
+          <h3>Controls</h3>
+          <ul>
+            <li><strong>Mouse / Touch:</strong> Drag ceramic counters left/right across tracks. Click a number tile to cycle its value, or drag it vertically to swap rods.</li>
+            <li><strong>Keyboard:</strong> <code>↑↓</code> / <code>WS</code> select rod · <code>←→</code> / <code>AD</code> / <code>Space</code> nudge · <code>T</code> tilt · <code>C</code>/<code>V</code> checkpoint · <code>P</code> pause · <code>R</code> reset.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
     <div id="win-banner" class="win-banner" hidden>
       <div class="win-card">
         <span id="win-badge" class="badge">Harmonia</span>
