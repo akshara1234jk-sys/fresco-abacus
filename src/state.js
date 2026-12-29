@@ -9,7 +9,8 @@ import { LEVELS } from './puzzle.js';
 export class GameState {
   constructor() {
     this.data = {
-      phase: 'playing', // 'playing' | 'paused' | 'solved'
+      phase: 'playing', // 'playing' | 'paused' | 'solved' | 'failed'
+      failReason: '',
       levelIndex: 0,
       moves: 0,
       currentSum: 0,
@@ -80,8 +81,13 @@ export class GameState {
     }
   }
 
+  fail(reason) {
+    if (this.data.phase !== 'playing') return;
+    this.patch({ phase: 'failed', failReason: reason });
+  }
+
   togglePause() {
-    if (this.data.phase === 'solved') return;
+    if (this.data.phase === 'solved' || this.data.phase === 'failed') return;
     this.patch({ phase: this.data.phase === 'paused' ? 'playing' : 'paused' });
   }
 
@@ -101,6 +107,7 @@ export class GameState {
     const level = this.currentLevel;
     this.patch({
       phase: 'playing',
+      failReason: '',
       moves: 0,
       currentSum: 0,
       targetSum: level.target,
@@ -114,6 +121,7 @@ export class GameState {
     const level = LEVELS[nextIndex];
     this.patch({
       phase: 'playing',
+      failReason: '',
       levelIndex: nextIndex,
       moves: 0,
       currentSum: 0,

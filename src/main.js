@@ -22,6 +22,8 @@ const btnTilt = document.getElementById('btn-tilt');
 const btnReset = document.getElementById('btn-reset');
 const btnNext = document.getElementById('btn-next');
 const winBanner = document.getElementById('win-banner');
+const winBadge = document.getElementById('win-badge');
+const winTitle = document.getElementById('win-title');
 const winSummary = document.getElementById('win-summary');
 const btnWinNext = document.getElementById('btn-win-next');
 
@@ -76,13 +78,28 @@ state.subscribe((snap) => {
   world.gravityTilt = snap.tiltMode * 0.45;
 
   const isSolved = snap.phase === 'solved';
+  const isFailed = snap.phase === 'failed';
   hudScore.textContent = String(snap.totalScore);
   btnNext.disabled = !isSolved;
-  winBanner.hidden = !isSolved;
+  winBanner.hidden = !(isSolved || isFailed);
+
   if (isSolved && snap.lastScoreBreakdown) {
     const b = snap.lastScoreBreakdown;
+    winBadge.textContent = 'Harmonia';
+    winTitle.textContent = 'Puzzle Balanced';
     winSummary.textContent =
-      `+${b.roundScore} pts (Base ${b.baseBonus} · Moves ${b.moveBonus} · Wet Plaster ${b.plasterBonus}) in ${snap.moves} move${snap.moves === 1 ? '' : 's'}.`;
+      `+${b.roundScore} pts (Base ${b.baseBonus} · Moves ${b.moveBonus} · Wet Plaster ${b.plasterBonus}) · Accuracy 100% · ${snap.moves} move${snap.moves === 1 ? '' : 's'}.`;
+    btnWinNext.textContent = snap.levelId === 5 ? 'Play Again' : 'Next Level';
+  } else if (isFailed) {
+    const acc = Math.max(
+      0,
+      Math.round((1 - Math.abs(snap.targetSum - snap.currentSum) / Math.max(1, snap.targetSum)) * 100),
+    );
+    winBadge.textContent = 'Ledger Locked';
+    winTitle.textContent = snap.failReason || 'Balance Lost';
+    winSummary.textContent =
+      `Final Sum ${snap.currentSum}/${snap.targetSum} · Accuracy ${acc}% · Score ${snap.totalScore}.`;
+    btnWinNext.textContent = 'Retry Level';
   }
 });
 
@@ -215,13 +232,21 @@ btnReset.addEventListener('click', () => {
   loadCurrentLevel();
 });
 
-function goNextLevel() {
-  state.nextLevel();
-  loadCurrentLevel();
+function handleOverlayAction() {
+  if (state.data.phase === 'failed') {
+    state.resetLevel();
+    loadCurrentLevel();
+  } else {
+    state.nextLevel();
+    loadCurrentLevel();
+  }
 }
 
-btnNext.addEventListener('click', goNextLevel);
-btnWinNext.addEventListener('click', goNextLevel);
+btnNext.addEventListener('click', () => {
+  state.nextLevel();
+  loadCurrentLevel();
+});
+btnWinNext.addEventListener('click', handleOverlayAction);
 
 // Observe container and window resize
 const resizeObserver = new ResizeObserver(resizeCanvas);
@@ -304,6 +329,14 @@ function frame(now) {
       if (r.locked || r.dryRate <= 0) continue;
       minRemaining = Math.min(minRemaining, (1 - r.dryness) / r.dryRate);
     }
+    if (world.rods.length > 0 && world.rods.every((r) => r.locked) && state.data.phase === 'playing') {
+      state.fail('All plaster tracks cured and locked.');
+    }
+    const moveLimit = state.currentLevel.moveLimit;
+    if (moveLimit && state.data.moves >= moveLimit && state.data.phase === 'playing') {
+      state.fail(`Move limit (${moveLimit}) reached.`);
+    }
+
     hudLock.textContent = world.rods.every((r) => r.locked)
       ? 'Locked'
       : Number.isFinite(minRemaining)
