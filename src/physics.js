@@ -20,6 +20,7 @@ export class PhysicsWorld {
     this.beads = [];
     this.gravityTilt = 0; // -1..1 horizontal gravity bias
     this.damping = 0.94;
+    this.slidingFriction = 190; // constant kinetic friction (px/s²) along bronze rods
     this.restitution = 0.42;
     this.draggedBead = null;
     this.draggedTile = null;
@@ -149,10 +150,21 @@ export class PhysicsWorld {
     const clampedDt = Math.min(dt, 0.05);
     const gravityAccel = this.gravityTilt * 420;
 
-    // Integrate velocity & position
+    // Integrate velocity, gravity tilt, damping, and kinetic sliding friction
     for (const bead of this.beads) {
       if (bead === this.draggedBead) continue;
       bead.vx += gravityAccel * clampedDt;
+
+      // Apply kinetic sliding friction opposing motion on the bronze rod
+      if (bead.vx !== 0) {
+        const frictionStep = this.slidingFriction * clampedDt;
+        if (Math.abs(bead.vx) <= frictionStep && Math.abs(gravityAccel) < this.slidingFriction * 0.6) {
+          bead.vx = 0;
+        } else {
+          bead.vx -= Math.sign(bead.vx) * frictionStep;
+        }
+      }
+
       bead.vx *= Math.pow(this.damping, clampedDt * 60);
       if (Math.abs(bead.vx) < 2) bead.vx = 0;
       bead.x += bead.vx * clampedDt;
@@ -228,7 +240,8 @@ export class PhysicsWorld {
   }
 
   /**
-   * Cycles a rod's numerical value tile (1 → 2 → 5 → 10 → 20 → 1).
+   * Cycles a rod's numerical value tile (1 → 2 → 5 → 10 → 20 → 1)
+   * and sends a gentle tactile impulse through the connected beads on that rod.
    */
   cycleTileValue(rodIndex) {
     const rod = this.rods[rodIndex];
@@ -238,7 +251,10 @@ export class PhysicsWorld {
     rod.value = nextVal;
     rod.label = String(nextVal);
     for (const bead of this.beads) {
-      if (bead.rodIndex === rodIndex) bead.value = nextVal;
+      if (bead.rodIndex === rodIndex) {
+        bead.value = nextVal;
+        bead.vx += (bead.x >= rod.dividerX ? 1 : -1) * 45;
+      }
     }
     return true;
   }
@@ -253,11 +269,17 @@ export class PhysicsWorld {
   moveTileDrag(py) {
     if (!this.draggedTile) return false;
     const { rodIndex, startY } = this.draggedTile;
-    if (Math.abs(py - startY) > 10) {
+
+    // Restrict vertical tile travel to the abacus scaffold boundaries
+    const minY = this.frame.y + this.frame.padding;
+    const maxY = this.frame.y + this.frame.h - this.frame.padding;
+    const clampedY = Math.max(minY, Math.min(maxY, py));
+
+    if (Math.abs(clampedY - startY) > 10) {
       this.draggedTile.moved = true;
     }
     // Check if dragged across another rod's vertical position to swap numerical values
-    const targetRod = this.rods.find((r) => Math.abs(py - r.y) < 22 && r.index !== rodIndex);
+    const targetRod = this.rods.find((r) => Math.abs(clampedY - r.y) < 22 && r.index !== rodIndex);
     if (targetRod) {
       const src = this.rods[rodIndex];
       const tmpVal = src.value;
