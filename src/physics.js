@@ -1,0 +1,277 @@
+/**
+ * Lightweight 2D rod-constrained physics engine for the Fresco Abacus.
+ * Beads slide along horizontal bronze rods with velocity, damping,
+ * optional gravity tilt, and elastic bead-to-bead collisions.
+ */
+
+const BEAD_COLORS = [
+  { base: '#b5543c', light: '#d67c63', dark: '#733021' }, // Terracotta
+  { base: '#c88f32', light: '#e4b866', dark: '#7d5517' }, // Ochre
+  { base: '#2d4f6c', light: '#547b9c', dark: '#1a2f42' }, // Lapis
+  { base: '#566a47', light: '#7b9468', dark: '#34422a' }, // Olive
+];
+
+export class PhysicsWorld {
+  constructor() {
+    this.frame = { x: 0, y: 0, w: 600, h: 360, padding: 36 };
+    this.rods = [];
+    this.beads = [];
+    this.gravityTilt = 0; // -1..1 horizontal gravity bias
+    this.damping = 0.94;
+    this.restitution = 0.42;
+    this.draggedBead = null;
+    this.dragOffsetX = 0;
+    this.lastDragX = 0;
+    this.lastDragTime = 0;
+  }
+
+  /**
+   * Recomputes the centered abacus frame and rod positions for a given viewport.
+   */
+  resize(viewW, viewH) {
+    const maxW = Math.min(viewW * 0.86, 860);
+    const maxH = Math.min(viewH * 0.56, 440);
+    const w = Math.max(300, maxW);
+    const h = Math.max(220, maxH);
+    const x = (viewW - w) / 2;
+    const y = (viewH - h) / 2;
+
+    const prevLeft = this.frame.x + this.frame.padding;
+    const prevSpan = Math.max(1, this.frame.w - this.frame.padding * 2);
+
+    this.frame = { x, y, w, h, padding: Math.round(Math.min(w, h) * 0.08) };
+
+    const newLeft = this.frame.x + this.frame.padding;
+    const newSpan = Math.max(1, this.frame.w - this.frame.padding * 2);
+    const rodCount = this.rods.length;
+
+    if (rodCount === 0) return;
+
+    const usableH = this.frame.h - this.frame.padding * 2;
+    const stepY = rodCount > 1 ? usableH / (rodCount - 1) : 0;
+
+    for (let i = 0; i < rodCount; i++) {
+      const rod = this.rods[i];
+      rod.y = rodCount > 1
+        ? this.frame.y + this.frame.padding + i * stepY
+        : this.frame.y + this.frame.h / 2;
+      rod.xStart = newLeft;
+      rod.xEnd = newLeft + newSpan;
+    }
+
+    const radius = this.computeBeadRadius(rodCount);
+    for (const bead of this.beads) {
+      const rod = this.rods[bead.rodIndex];
+      const norm = (bead.x - prevLeft) / prevSpan;
+      bead.radius = radius;
+      bead.x = Math.max(rod.xStart + radius, Math.min(rod.xEnd - radius, newLeft + norm * newSpan));
+      bead.y = rod.y;
+    }
+  }
+
+  computeBeadRadius(rodCount) {
+    const usableH = this.frame.h - this.frame.padding * 2;
+    const byHeight = (usableH / Math.max(1, rodCount)) * 0.38;
+    const byWidth = (this.frame.w - this.frame.padding * 2) / 24;
+    return Math.max(14, Math.min(28, byHeight, byWidth));
+  }
+
+  /**
+   * Builds rods and beads from a level specification.
+   * Each rod has `value` (place value), `count` (total beads), and `active` (beads starting on the right).
+   */
+  loadLevel(level, viewW, viewH) {
+    this.rods = [];
+    this.beads = [];
+    this.draggedBead = null;
+
+    this.resize(viewW, viewH);
+
+    const rodCount = level.rods.length;
+    const usableH = this.frame.h - this.frame.padding * 2;
+    const stepY = rodCount > 1 ? usableH / (rodCount - 1) : 0;
+    const xStart = this.frame.x + this.frame.padding;
+    const xEnd = this.frame.x + this.frame.w - this.frame.padding;
+    const radius = this.computeBeadRadius(rodCount);
+    const gap = 2;
+
+    level.rods.forEach((spec, rIdx) => {
+      const y = rodCount > 1
+        ? this.frame.y + this.frame.padding + rIdx * stepY
+        : this.frame.y + this.frame.h / 2;
+
+      this.rods.push({
+        index: rIdx,
+        y,
+        xStart,
+        xEnd,
+        value: spec.value,
+        label: spec.label ?? String(spec.value),
+        dividerX: xStart + (xEnd - xStart) * 0.5,
+      });
+
+      const palette = BEAD_COLORS[rIdx % BEAD_COLORS.length];
+      const activeCount = Math.max(0, Math.min(spec.count, spec.active ?? 0));
+      const inactiveCount = spec.count - activeCount;
+
+      for (let b = 0; b < spec.count; b++) {
+        const isRight = b >= inactiveCount;
+        let bx;
+        if (isRight) {
+          const rightIdx = spec.count - 1 - b;
+          bx = xEnd - radius - rightIdx * (radius * 2 + gap);
+        } else {
+          bx = xStart + radius + b * (radius * 2 + gap);
+        }
+
+        this.beads.push({
+          id: `${rIdx}-${b}`,
+          rodIndex: rIdx,
+          order: b,
+          x: bx,
+          y,
+          vx: 0,
+          radius,
+          palette,
+          value: spec.value,
+        });
+      }
+    });
+  }
+
+  /**
+   * Advances physics simulation by dt seconds.
+   */
+  step(dt) {
+    const clampedDt = Math.min(dt, 0.05);
+    const gravityAccel = this.gravityTilt * 420;
+
+    // Integrate velocity & position
+    for (const bead of this.beads) {
+      if (bead === this.draggedBead) continue;
+      bead.vx += gravityAccel * clampedDt;
+      bead.vx *= Math.pow(this.damping, clampedDt * 60);
+      if (Math.abs(bead.vx) < 2) bead.vx = 0;
+      bead.x += bead.vx * clampedDt;
+    }
+
+    // Resolve wall clamps and bead-to-bead collisions per rod (multiple passes for stability)
+    const passes = 4;
+    for (let p = 0; p < passes; p++) {
+      for (let r = 0; r < this.rods.length; r++) {
+        const rod = this.rods[r];
+        const row = this.beads
+          .filter((b) => b.rodIndex === r)
+          .sort((a, b) => a.order - b.order);
+
+        // Pairwise separation + impulse
+        for (let i = 0; i < row.length - 1; i++) {
+          const a = row[i];
+          const b = row[i + 1];
+          const minDist = a.radius + b.radius + 1;
+          const dist = b.x - a.x;
+
+          if (dist < minDist) {
+            const overlap = minDist - dist;
+            if (a === this.draggedBead) {
+              b.x += overlap;
+              b.vx = Math.max(b.vx, a.vx * 0.85);
+            } else if (b === this.draggedBead) {
+              a.x -= overlap;
+              a.vx = Math.min(a.vx, b.vx * 0.85);
+            } else {
+              a.x -= overlap * 0.5;
+              b.x += overlap * 0.5;
+              const relV = b.vx - a.vx;
+              if (relV < 0) {
+                const impulse = (-(1 + this.restitution) * relV) * 0.5;
+                a.vx -= impulse;
+                b.vx += impulse;
+              }
+            }
+          }
+        }
+
+        // Left & right frame bounds
+        for (const bead of row) {
+          const minX = rod.xStart + bead.radius;
+          const maxX = rod.xEnd - bead.radius;
+          if (bead.x < minX) {
+            bead.x = minX;
+            if (bead.vx < 0) bead.vx = -bead.vx * this.restitution;
+          } else if (bead.x > maxX) {
+            bead.x = maxX;
+            if (bead.vx > 0) bead.vx = -bead.vx * this.restitution;
+          }
+          bead.y = rod.y;
+        }
+      }
+    }
+  }
+
+  /**
+   * Returns the bead under the given canvas coordinates, or null.
+   */
+  pickBead(px, py) {
+    for (let i = this.beads.length - 1; i >= 0; i--) {
+      const b = this.beads[i];
+      const dx = px - b.x;
+      const dy = py - b.y;
+      if (dx * dx + dy * dy <= (b.radius + 6) * (b.radius + 6)) {
+        return b;
+      }
+    }
+    return null;
+  }
+
+  startDrag(px, py) {
+    const bead = this.pickBead(px, py);
+    if (!bead) return false;
+    this.draggedBead = bead;
+    this.dragOffsetX = bead.x - px;
+    this.lastDragX = bead.x;
+    this.lastDragTime = performance.now();
+    bead.vx = 0;
+    return true;
+  }
+
+  moveDrag(px) {
+    if (!this.draggedBead) return;
+    const bead = this.draggedBead;
+    const rod = this.rods[bead.rodIndex];
+    const now = performance.now();
+    const dt = Math.max(0.008, (now - this.lastDragTime) / 1000);
+    const targetX = Math.max(
+      rod.xStart + bead.radius,
+      Math.min(rod.xEnd - bead.radius, px + this.dragOffsetX),
+    );
+    bead.vx = (targetX - this.lastDragX) / dt;
+    bead.x = targetX;
+    this.lastDragX = targetX;
+    this.lastDragTime = now;
+  }
+
+  endDrag() {
+    if (!this.draggedBead) return false;
+    const bead = this.draggedBead;
+    bead.vx = Math.max(-900, Math.min(900, bead.vx * 0.7));
+    this.draggedBead = null;
+    return true;
+  }
+
+  /**
+   * Counts beads resting on the right (active) half of each rod and computes the total sum.
+   */
+  computeSum() {
+    let total = 0;
+    for (const rod of this.rods) {
+      const row = this.beads.filter((b) => b.rodIndex === rod.index);
+      for (const bead of row) {
+        if (bead.x >= rod.dividerX) {
+          total += rod.value;
+        }
+      }
+    }
+    return total;
+  }
+}

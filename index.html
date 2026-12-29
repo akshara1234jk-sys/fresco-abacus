@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>G1261 — Fresco Abacus</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="viewport">
+    <canvas id="game-canvas" aria-label="G1261 Fresco Abacus Physics Puzzle"></canvas>
+
+    <header class="hud hud-top">
+      <div class="title-block">
+        <span class="badge">G1261</span>
+        <h1>Fresco Abacus</h1>
+      </div>
+
+      <div class="stats-bar">
+        <div class="stat">
+          <span class="stat-label">Level</span>
+          <span id="hud-level" class="stat-value">1</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Target</span>
+          <span id="hud-target" class="stat-value">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Current</span>
+          <span id="hud-current" class="stat-value">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Moves</span>
+          <span id="hud-moves" class="stat-value">0</span>
+        </div>
+      </div>
+    </header>
+
+    <footer class="hud hud-bottom">
+      <p id="hud-hint" class="hint-text">Slide the ceramic beads to match the target sum.</p>
+      <div class="controls">
+        <button id="btn-tilt" type="button" title="Toggle gentle gravity tilt">Tilt: Off</button>
+        <button id="btn-reset" type="button" title="Reset current puzzle">Reset</button>
+        <button id="btn-next" type="button" title="Next puzzle" disabled>Next</button>
+      </div>
+    </footer>
+
+    <div id="win-banner" class="win-banner" hidden>
+      <div class="win-card">
+        <span class="badge">Harmonia</span>
+        <h2>Puzzle Balanced</h2>
+        <p id="win-summary">Solved in 0 moves.</p>
+        <button id="btn-win-next" type="button">Continue</button>
+      </div>
+    </div>
+  </main>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+/**
+ * Puzzle definitions and state progression for G1261 Fresco Abacus.
+ */
+
+export const LEVELS = [
+  {
+    id: 1,
+    target: 7,
+    hint: 'Slide beads to the right side of the center line to sum 7.',
+    rods: [
+      { label: '5', value: 5, count: 2, active: 0 },
+      { label: '1', value: 1, count: 5, active: 0 },
+    ],
+  },
+  {
+    id: 2,
+    target: 14,
+    hint: 'Combine tens and ones across the bronze rods.',
+    rods: [
+      { label: '10', value: 10, count: 2, active: 0 },
+      { label: '5', value: 5, count: 2, active: 0 },
+      { label: '1', value: 1, count: 5, active: 0 },
+    ],
+  },
+  {
+    id: 3,
+    target: 23,
+    hint: 'Some beads begin balanced on the right. Adjust them to reach 23.',
+    rods: [
+      { label: '10', value: 10, count: 3, active: 1 },
+      { label: '5', value: 5, count: 2, active: 1 },
+      { label: '2', value: 2, count: 4, active: 0 },
+      { label: '1', value: 1, count: 4, active: 0 },
+    ],
+  },
+  {
+    id: 4,
+    target: 42,
+    hint: 'Balance all four fresco bands to equal 42.',
+    rods: [
+      { label: '20', value: 20, count: 2, active: 0 },
+      { label: '10', value: 10, count: 3, active: 1 },
+      { label: '5', value: 5, count: 3, active: 0 },
+      { label: '1', value: 1, count: 5, active: 2 },
+    ],
+  },
+];
+
+export class PuzzleState {
+  constructor() {
+    this.levelIndex = 0;
+    this.moves = 0;
+    this.solved = false;
+  }
+
+  get currentLevel() {
+    return LEVELS[this.levelIndex];
+  }
+
+  get hasNext() {
+    return this.levelIndex < LEVELS.length - 1;
+  }
+
+  reset() {
+    this.moves = 0;
+    this.solved = false;
+  }
+
+  nextLevel() {
+    if (this.hasNext) {
+      this.levelIndex += 1;
+    } else {
+      this.levelIndex = 0;
+    }
+    this.reset();
+  }
+
+  registerMove() {
+    if (!this.solved) {
+      this.moves += 1;
+    }
+  }
+
+  checkSolution(currentSum) {
+    if (!this.solved && currentSum === this.currentLevel.target) {
+      this.solved = true;
+      return true;
+    }
+    return false;
+  }
+}
