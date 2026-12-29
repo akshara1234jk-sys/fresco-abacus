@@ -8,6 +8,7 @@ export class FrescoRenderer {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
+    this.animTime = 0;
     this.dust = Array.from({ length: 24 }, () => ({
       x: Math.random(),
       y: Math.random(),
@@ -19,17 +20,43 @@ export class FrescoRenderer {
   }
 
   render(world, state, width, height, dt) {
+    if (state.phase !== 'paused') {
+      this.animTime += dt;
+    }
+    const tideNorm = Math.max(-1, Math.min(1, world.tideForce / Math.max(1, world.tideStrength)));
     const ctx = this.ctx;
     ctx.clearRect(0, 0, width, height);
 
-    this.drawFrescoBackground(ctx, width, height);
+    this.drawFrescoBackground(ctx, width, height, tideNorm);
     this.drawAbacusFrame(ctx, world, state.targetSum);
+    this.drawTideStreamlines(ctx, world, tideNorm);
     this.drawRods(ctx, world, state.selectedRod);
     this.drawBeads(ctx, world, state.phase === 'solved');
     this.drawDustMotes(ctx, width, height, state.phase === 'paused' ? 0 : dt);
   }
 
-  drawFrescoBackground(ctx, w, h) {
+  drawTideStreamlines(ctx, world, tideNorm) {
+    if (Math.abs(tideNorm) < 0.08) return;
+    const { x, y, w, h } = world.frame;
+    const dir = Math.sign(tideNorm);
+    const alpha = Math.min(0.28, Math.abs(tideNorm) * 0.26);
+    ctx.save();
+    ctx.strokeStyle = dir > 0 ? `rgba(45, 79, 108, ${alpha})` : `rgba(181, 84, 60, ${alpha})`;
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 6; i++) {
+      const sy = y + 28 + ((h - 56) * i) / 5;
+      const offset = ((this.animTime * 90 * Math.abs(tideNorm) + i * 73) % (w - 40));
+      const sx = dir > 0 ? x + 20 + offset : x + w - 20 - offset;
+      const seg = 28 + Math.abs(tideNorm) * 26;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + dir * seg, sy);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  drawFrescoBackground(ctx, w, h, tideNorm = 0) {
     // 1. Warm lime-plaster base wash
     const grad = ctx.createRadialGradient(w * 0.5, h * 0.3, 40, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
     grad.addColorStop(0, '#f2e8d4');
@@ -54,7 +81,7 @@ export class FrescoRenderer {
     this.drawColumns(ctx, w, h);
 
     // 7. Hanging plumb line (historical construction element)
-    this.drawPlumbLine(ctx, w, h);
+    this.drawPlumbLine(ctx, w, h, tideNorm);
   }
 
   drawPlasterTexture(ctx, w, h) {
@@ -306,24 +333,27 @@ export class FrescoRenderer {
     ctx.restore();
   }
 
-  drawPlumbLine(ctx, w, h) {
+  drawPlumbLine(ctx, w, h, tideNorm = 0) {
     const px = w * 0.27;
     const topY = h * 0.19;
-    const botY = h * 0.34;
+    const len = h * 0.15;
+    const sway = Math.sin(this.animTime * 1.8) * 3 + tideNorm * 16;
+    const bobX = px + sway;
+    const bobY = topY + len;
     ctx.save();
-    ctx.strokeStyle = 'rgba(72, 48, 28, 0.32)';
+    ctx.strokeStyle = 'rgba(72, 48, 28, 0.36)';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.moveTo(px, topY);
-    ctx.lineTo(px, botY);
+    ctx.lineTo(bobX, bobY);
     ctx.stroke();
 
     // Brass plumb bob
-    ctx.fillStyle = 'rgba(182, 134, 58, 0.72)';
+    ctx.fillStyle = 'rgba(182, 134, 58, 0.78)';
     ctx.beginPath();
-    ctx.moveTo(px, botY + 14);
-    ctx.lineTo(px - 6, botY + 2);
-    ctx.lineTo(px + 6, botY + 2);
+    ctx.moveTo(bobX, bobY + 14);
+    ctx.lineTo(bobX - 6, bobY + 2);
+    ctx.lineTo(bobX + 6, bobY + 2);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
@@ -469,11 +499,21 @@ export class FrescoRenderer {
         ctx.stroke();
       }
 
-      // Progressive drying lime plaster band along the rod
+      // Progressive drying lime plaster band along the rod + leading curing edge
       if (rod.dryness > 0.02) {
+        const dryW = (rod.xEnd - rod.xStart) * rod.dryness;
         ctx.save();
         ctx.fillStyle = `rgba(242, 236, 224, ${rod.dryness * 0.42})`;
-        ctx.fillRect(rod.xStart, rod.y - 18, (rod.xEnd - rod.xStart) * rod.dryness, 36);
+        ctx.fillRect(rod.xStart, rod.y - 18, dryW, 36);
+        if (!rod.locked) {
+          const edgeX = rod.xStart + dryW;
+          ctx.strokeStyle = `rgba(255, 250, 236, ${0.35 + Math.sin(this.animTime * 4 + rod.index) * 0.2})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(edgeX, rod.y - 18);
+          ctx.lineTo(edgeX, rod.y + 18);
+          ctx.stroke();
+        }
         ctx.restore();
       }
 
@@ -545,6 +585,16 @@ export class FrescoRenderer {
       const isDragged = bead === world.draggedBead;
 
       ctx.save();
+      // Motion trail behind fast-sliding mosaic counters
+      if (Math.abs(bead.vx) > 65) {
+        const trailLen = Math.min(28, Math.abs(bead.vx) * 0.045);
+        const dir = Math.sign(bead.vx);
+        ctx.fillStyle = 'rgba(247, 241, 229, 0.26)';
+        ctx.beginPath();
+        ctx.ellipse(bead.x - dir * trailLen * 0.6, bead.y, bead.radius * 0.9 + trailLen * 0.5, bead.radius * 0.65, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       // Drop shadow
       ctx.fillStyle = isDragged ? 'rgba(43, 33, 24, 0.32)' : 'rgba(43, 33, 24, 0.22)';
       ctx.beginPath();
