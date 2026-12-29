@@ -30,25 +30,302 @@ export class FrescoRenderer {
   }
 
   drawFrescoBackground(ctx, w, h) {
-    const grad = ctx.createRadialGradient(w * 0.5, h * 0.35, 40, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
-    grad.addColorStop(0, '#eee4d1');
-    grad.addColorStop(0.6, '#dfd0b6');
-    grad.addColorStop(1, '#c3ae8b');
+    // 1. Warm lime-plaster base wash
+    const grad = ctx.createRadialGradient(w * 0.5, h * 0.3, 40, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
+    grad.addColorStop(0, '#f2e8d4');
+    grad.addColorStop(0.55, '#dfd0b4');
+    grad.addColorStop(1, '#bda680');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle fresco border rule
-    ctx.strokeStyle = 'rgba(115, 76, 48, 0.16)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(20, 20, w - 40, h - 40);
+    // 2. Subtle plaster hairline cracks & aging patches
+    this.drawPlasterTexture(ctx, w, h);
 
-    // Faint geometric arch behind the abacus
+    // 3. Vaulted Renaissance dome arch & coffered ribs
+    this.drawDomeVault(ctx, w, h);
+
+    // 4. Timber dome scaffolds, cross-bracing & pulley hoist
+    this.drawScaffolding(ctx, w, h);
+
+    // 5. Horizontal architectural ledgers & mosaic frieze bands
+    this.drawArchitecturalLedgers(ctx, w, h);
+
+    // 6. Fluted decorated columns framing left and right
+    this.drawColumns(ctx, w, h);
+
+    // 7. Hanging plumb line (historical construction element)
+    this.drawPlumbLine(ctx, w, h);
+  }
+
+  drawPlasterTexture(ctx, w, h) {
     ctx.save();
-    ctx.strokeStyle = 'rgba(181, 84, 60, 0.09)';
+    // Soft ochre/terracotta plaster washes
+    ctx.fillStyle = 'rgba(181, 84, 60, 0.04)';
+    ctx.beginPath();
+    ctx.ellipse(w * 0.22, h * 0.28, w * 0.2, h * 0.16, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(200, 143, 50, 0.05)';
+    ctx.beginPath();
+    ctx.ellipse(w * 0.78, h * 0.35, w * 0.22, h * 0.18, -0.15, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Subtle fresco grid (sinopia layout marks)
+    ctx.strokeStyle = 'rgba(115, 76, 48, 0.055)';
+    ctx.lineWidth = 1;
+    const step = 64;
+    for (let x = step; x < w; x += step) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+      ctx.stroke();
+    }
+    for (let y = step; y < h; y += step) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  drawDomeVault(ctx, w, h) {
+    const cx = w * 0.5;
+    const cy = h * 0.62;
+    const r = Math.min(w * 0.46, h * 0.64);
+
+    ctx.save();
+    // Recessed dome shadow wash
+    const domeGrad = ctx.createRadialGradient(cx, cy - r * 0.45, r * 0.08, cx, cy, r);
+    domeGrad.addColorStop(0, 'rgba(45, 79, 108, 0.14)');
+    domeGrad.addColorStop(0.65, 'rgba(181, 84, 60, 0.07)');
+    domeGrad.addColorStop(1, 'rgba(92, 64, 44, 0.16)');
+    ctx.fillStyle = domeGrad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, Math.PI, 0, false);
+    ctx.closePath();
+    ctx.fill();
+
+    // Outer & inner stone arch rings
+    ctx.strokeStyle = 'rgba(92, 64, 44, 0.28)';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, Math.PI, 0, false);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(200, 143, 50, 0.26)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r - 12, Math.PI, 0, false);
+    ctx.stroke();
+
+    // Radial dome ribs
+    ctx.strokeStyle = 'rgba(92, 64, 44, 0.16)';
+    ctx.lineWidth = 2;
+    const ribCount = 8;
+    for (let i = 1; i < ribCount; i++) {
+      const angle = Math.PI + (Math.PI * i) / ribCount;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(angle) * (r * 0.22), cy + Math.sin(angle) * (r * 0.22));
+      ctx.lineTo(cx + Math.cos(angle) * (r - 6), cy + Math.sin(angle) * (r - 6));
+      ctx.stroke();
+    }
+
+    // Oculus ring at top of dome
+    ctx.strokeStyle = 'rgba(92, 64, 44, 0.24)';
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(w * 0.5, h * 0.56, Math.min(w, h) * 0.44, Math.PI, 0, false);
+    ctx.arc(cx, cy - r * 0.92, r * 0.1, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.restore();
+  }
+
+  drawScaffolding(ctx, w, h) {
+    ctx.save();
+    const timber = 'rgba(110, 74, 42, 0.28)';
+    const timberDark = 'rgba(72, 46, 26, 0.34)';
+
+    // Left & right scaffold towers behind the abacus
+    const leftX = w * 0.13;
+    const rightX = w * 0.87;
+    const bayW = Math.min(68, w * 0.075);
+    const topY = h * 0.16;
+    const botY = h * 0.88;
+    const tiers = 4;
+    const tierH = (botY - topY) / tiers;
+
+    const drawTower = (x0) => {
+      const x1 = x0 + bayW;
+      ctx.strokeStyle = timberDark;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(x0, topY);
+      ctx.lineTo(x0, botY);
+      ctx.moveTo(x1, topY);
+      ctx.lineTo(x1, botY);
+      ctx.stroke();
+
+      for (let i = 0; i <= tiers; i++) {
+        const ty = topY + i * tierH;
+        // Horizontal wooden plank
+        ctx.strokeStyle = timber;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(x0 - 8, ty);
+        ctx.lineTo(x1 + 8, ty);
+        ctx.stroke();
+
+        // Diagonal cross-bracing
+        if (i < tiers) {
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(x0, ty);
+          ctx.lineTo(x1, ty + tierH);
+          ctx.moveTo(x1, ty);
+          ctx.lineTo(x0, ty + tierH);
+          ctx.stroke();
+        }
+      }
+    };
+
+    drawTower(leftX - bayW * 0.5);
+    drawTower(rightX - bayW * 0.5);
+
+    // Upper scaffold catwalk bridge + pulley wheel
+    const bridgeY = h * 0.19;
+    ctx.strokeStyle = timberDark;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(leftX, bridgeY);
+    ctx.lineTo(rightX, bridgeY);
+    ctx.stroke();
+
+    // Pulley hoist on right-of-center beam
+    const pulleyX = w * 0.72;
+    ctx.strokeStyle = timberDark;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(pulleyX, bridgeY);
+    ctx.lineTo(pulleyX, bridgeY + 18);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(143, 107, 54, 0.5)';
+    ctx.beginPath();
+    ctx.arc(pulleyX, bridgeY + 24, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Hoist rope
+    ctx.strokeStyle = 'rgba(92, 64, 44, 0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(pulleyX - 8, bridgeY + 24);
+    ctx.lineTo(pulleyX - 8, bridgeY + 96);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawArchitecturalLedgers(ctx, w, h) {
+    ctx.save();
+    // Upper stone cornice ledger
+    const topY = h * 0.12;
+    ctx.fillStyle = 'rgba(110, 86, 62, 0.18)';
+    ctx.fillRect(0, topY - 12, w, 12);
+    ctx.fillStyle = 'rgba(247, 240, 224, 0.45)';
+    ctx.fillRect(0, topY, w, 3);
+
+    // Lower wainscot ledger & mosaic floor band
+    const botY = h * 0.86;
+    ctx.fillStyle = 'rgba(92, 68, 46, 0.22)';
+    ctx.fillRect(0, botY, w, 10);
+    ctx.fillStyle = 'rgba(68, 48, 32, 0.16)';
+    ctx.fillRect(0, botY + 10, w, h - (botY + 10));
+
+    // Plaster mosaic diamond frieze along the lower ledger
+    const tileSize = 18;
+    const count = Math.ceil(w / tileSize) + 1;
+    for (let i = 0; i < count; i++) {
+      const tx = i * tileSize;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(181, 84, 60, 0.28)' : 'rgba(45, 79, 108, 0.26)';
+      ctx.beginPath();
+      ctx.moveTo(tx + tileSize * 0.5, botY + 14);
+      ctx.lineTo(tx + tileSize - 2, botY + 23);
+      ctx.lineTo(tx + tileSize * 0.5, botY + 32);
+      ctx.lineTo(tx + 2, botY + 23);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  drawColumns(ctx, w, h) {
+    if (w < 540) return; // keep small screens uncluttered
+
+    const colW = Math.min(48, w * 0.048);
+    const topY = h * 0.12;
+    const botY = h * 0.86;
+    const positions = [24, w - 24 - colW];
+
+    ctx.save();
+    for (const x of positions) {
+      // Column shaft gradient
+      const colGrad = ctx.createLinearGradient(x, 0, x + colW, 0);
+      colGrad.addColorStop(0, '#c8b290');
+      colGrad.addColorStop(0.35, '#efe4cf');
+      colGrad.addColorStop(0.75, '#cfb996');
+      colGrad.addColorStop(1, '#9d8461');
+      ctx.fillStyle = colGrad;
+      ctx.fillRect(x, topY + 22, colW, botY - topY - 40);
+
+      // Vertical flutes
+      ctx.strokeStyle = 'rgba(92, 68, 46, 0.22)';
+      ctx.lineWidth = 1.2;
+      for (let f = 1; f < 5; f++) {
+        const fx = x + (colW * f) / 5;
+        ctx.beginPath();
+        ctx.moveTo(fx, topY + 26);
+        ctx.lineTo(fx, botY - 22);
+        ctx.stroke();
+      }
+
+      // Capital (top ornament)
+      ctx.fillStyle = '#d9c4a3';
+      ctx.fillRect(x - 8, topY, colW + 16, 10);
+      ctx.fillStyle = '#bfa682';
+      ctx.fillRect(x - 4, topY + 10, colW + 8, 12);
+      ctx.strokeStyle = 'rgba(72, 50, 32, 0.35)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x - 8, topY, colW + 16, 10);
+
+      // Stepped base plinth
+      ctx.fillStyle = '#bfa682';
+      ctx.fillRect(x - 6, botY - 18, colW + 12, 9);
+      ctx.fillStyle = '#a48b67';
+      ctx.fillRect(x - 10, botY - 9, colW + 20, 9);
+    }
+    ctx.restore();
+  }
+
+  drawPlumbLine(ctx, w, h) {
+    const px = w * 0.27;
+    const topY = h * 0.19;
+    const botY = h * 0.34;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(72, 48, 28, 0.32)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(px, topY);
+    ctx.lineTo(px, botY);
+    ctx.stroke();
+
+    // Brass plumb bob
+    ctx.fillStyle = 'rgba(182, 134, 58, 0.72)';
+    ctx.beginPath();
+    ctx.moveTo(px, botY + 14);
+    ctx.lineTo(px - 6, botY + 2);
+    ctx.lineTo(px + 6, botY + 2);
+    ctx.closePath();
+    ctx.fill();
     ctx.restore();
   }
 
@@ -81,6 +358,20 @@ export class FrescoRenderer {
 
     // Center active-zone divider line
     const midX = x + w * 0.5;
+
+    // Subtle vertical column tracks across the plaster mosaic board
+    const cols = 6;
+    ctx.strokeStyle = 'rgba(92, 68, 46, 0.1)';
+    ctx.lineWidth = 1;
+    for (let c = 1; c < cols; c++) {
+      const cx = x + (w * c) / cols;
+      if (Math.abs(cx - midX) < 8) continue;
+      ctx.beginPath();
+      ctx.moveTo(cx, y + 10);
+      ctx.lineTo(cx, y + h - 10);
+      ctx.stroke();
+    }
+
     ctx.setLineDash([6, 6]);
     ctx.strokeStyle = 'rgba(45, 79, 108, 0.45)';
     ctx.lineWidth = 2;
@@ -134,17 +425,26 @@ export class FrescoRenderer {
       ctx.lineTo(rod.xEnd, rod.y);
       ctx.stroke();
 
-      // Place-value medallion on left frame edge
-      ctx.fillStyle = '#3f2c1f';
-      ctx.beginPath();
-      ctx.arc(world.frame.x - 4, rod.y, 14, 0, Math.PI * 2);
+      // Draggable mosaic number tile on left frame edge
+      const isTileDragged = world.draggedTile && world.draggedTile.rodIndex === rod.index;
+      const tileSize = isTileDragged ? 32 : 28;
+      const tx = world.frame.x - 4 - tileSize * 0.5;
+      const ty = rod.y - tileSize * 0.5;
+
+      ctx.save();
+      ctx.fillStyle = isTileDragged ? '#2d4f6c' : '#3f2c1f';
+      this.roundRect(ctx, tx, ty, tileSize, tileSize, 6);
       ctx.fill();
+      ctx.strokeStyle = isTileDragged ? '#f4d380' : 'rgba(245, 235, 216, 0.5)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
 
       ctx.fillStyle = '#f5ebd8';
-      ctx.font = '700 11px Georgia, serif';
+      ctx.font = '700 12px Georgia, serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(rod.label, world.frame.x - 4, rod.y + 0.5);
+      ctx.restore();
     }
   }
 

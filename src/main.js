@@ -90,6 +90,10 @@ function getPointerPos(event) {
 canvas.addEventListener('pointerdown', (event) => {
   if (state.data.phase !== 'playing') return;
   const pos = getPointerPos(event);
+  if (world.startTileDrag(pos.x, pos.y)) {
+    canvas.setPointerCapture(event.pointerId);
+    return;
+  }
   if (world.startDrag(pos.x, pos.y)) {
     state.patch({ selectedRod: world.draggedBead.rodIndex });
     canvas.setPointerCapture(event.pointerId);
@@ -97,12 +101,27 @@ canvas.addEventListener('pointerdown', (event) => {
 });
 
 canvas.addEventListener('pointermove', (event) => {
-  if (!world.draggedBead || state.data.phase !== 'playing') return;
+  if (state.data.phase !== 'playing') return;
   const pos = getPointerPos(event);
+  if (world.draggedTile) {
+    if (world.moveTileDrag(pos.y)) {
+      state.setSum(world.computeSum());
+    }
+    return;
+  }
+  if (!world.draggedBead) return;
   world.moveDrag(pos.x);
 });
 
 function releaseDrag() {
+  if (world.draggedTile) {
+    const result = world.endTileDrag();
+    if (result.ended) {
+      state.registerMove();
+      state.setSum(world.computeSum());
+    }
+    return;
+  }
   if (world.endDrag()) {
     state.registerMove();
     state.setSum(world.computeSum());

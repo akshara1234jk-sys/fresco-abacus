@@ -11,6 +11,8 @@ const BEAD_COLORS = [
   { base: '#566a47', light: '#7b9468', dark: '#34422a' }, // Olive
 ];
 
+const TILE_VALUES = [1, 2, 5, 10, 20];
+
 export class PhysicsWorld {
   constructor() {
     this.frame = { x: 0, y: 0, w: 600, h: 360, padding: 36 };
@@ -20,6 +22,7 @@ export class PhysicsWorld {
     this.damping = 0.94;
     this.restitution = 0.42;
     this.draggedBead = null;
+    this.draggedTile = null;
     this.dragOffsetX = 0;
     this.lastDragX = 0;
     this.lastDragTime = 0;
@@ -207,6 +210,78 @@ export class PhysicsWorld {
         }
       }
     }
+  }
+
+  /**
+   * Picks a draggable number tile on the left edge of a rod.
+   */
+  pickTile(px, py) {
+    const tx = this.frame.x - 4;
+    for (const rod of this.rods) {
+      const dx = px - tx;
+      const dy = py - rod.y;
+      if (dx * dx + dy * dy <= 22 * 22) {
+        return rod;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Cycles a rod's numerical value tile (1 → 2 → 5 → 10 → 20 → 1).
+   */
+  cycleTileValue(rodIndex) {
+    const rod = this.rods[rodIndex];
+    if (!rod) return false;
+    const idx = TILE_VALUES.indexOf(rod.value);
+    const nextVal = TILE_VALUES[(idx + 1) % TILE_VALUES.length];
+    rod.value = nextVal;
+    rod.label = String(nextVal);
+    for (const bead of this.beads) {
+      if (bead.rodIndex === rodIndex) bead.value = nextVal;
+    }
+    return true;
+  }
+
+  startTileDrag(px, py) {
+    const rod = this.pickTile(px, py);
+    if (!rod) return false;
+    this.draggedTile = { rodIndex: rod.index, startY: py, moved: false };
+    return true;
+  }
+
+  moveTileDrag(py) {
+    if (!this.draggedTile) return false;
+    const { rodIndex, startY } = this.draggedTile;
+    if (Math.abs(py - startY) > 10) {
+      this.draggedTile.moved = true;
+    }
+    // Check if dragged across another rod's vertical position to swap numerical values
+    const targetRod = this.rods.find((r) => Math.abs(py - r.y) < 22 && r.index !== rodIndex);
+    if (targetRod) {
+      const src = this.rods[rodIndex];
+      const tmpVal = src.value;
+      const tmpLabel = src.label;
+      src.value = targetRod.value;
+      src.label = targetRod.label;
+      targetRod.value = tmpVal;
+      targetRod.label = tmpLabel;
+      this.draggedTile.rodIndex = targetRod.index;
+      this.draggedTile.moved = true;
+      return true;
+    }
+    return false;
+  }
+
+  endTileDrag() {
+    if (!this.draggedTile) return { ended: false, cycled: false };
+    const { rodIndex, moved } = this.draggedTile;
+    this.draggedTile = null;
+    if (!moved) {
+      this.cycleTileValue(rodIndex);
+      return { ended: true, cycled: true };
+    }
+    return { ended: true, cycled: false };
   }
 
   /**
