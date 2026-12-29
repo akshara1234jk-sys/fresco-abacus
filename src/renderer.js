@@ -344,6 +344,11 @@ export class FrescoRenderer {
     this.roundRect(ctx, x, y, w, h, 8);
     ctx.fill();
 
+    // Subtle highlight tint on the right (active) half of the abacus
+    ctx.fillStyle = 'rgba(200, 143, 50, 0.08)';
+    this.roundRect(ctx, x + w * 0.5, y, w * 0.5, h, 8);
+    ctx.fill();
+
     // Carved wood/stone outer frame
     ctx.strokeStyle = '#5c402c';
     ctx.lineWidth = outer * 1.4;
@@ -444,6 +449,23 @@ export class FrescoRenderer {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(rod.label, world.frame.x - 4, rod.y + 0.5);
+      ctx.restore();
+
+      // Per-rod active sum badge on the right frame edge
+      const activeCount = world.beads.filter(
+        (b) => b.rodIndex === rod.index && b.x >= rod.dividerX,
+      ).length;
+      const rodSum = activeCount * rod.value;
+      const bx = world.frame.x + world.frame.w + 4;
+      ctx.save();
+      ctx.fillStyle = rodSum > 0 ? '#2d4f6c' : 'rgba(63, 44, 31, 0.55)';
+      this.roundRect(ctx, bx - 15, rod.y - 12, 30, 24, 6);
+      ctx.fill();
+      ctx.fillStyle = '#f5ebd8';
+      ctx.font = '700 11px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(rodSum), bx, rod.y + 0.5);
       ctx.restore();
     }
   }
