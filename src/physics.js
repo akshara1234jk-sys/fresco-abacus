@@ -115,6 +115,9 @@ export class PhysicsWorld {
         value: spec.value,
         label: spec.label ?? String(spec.value),
         dividerX: xStart + (xEnd - xStart) * 0.5,
+        dryness: 0, // 0 = wet plaster, 1 = fully cured/locked
+        dryRate: 0.012 + rIdx * 0.004, // staggered curing per rod
+        locked: false,
       });
 
       const palette = BEAD_COLORS[rIdx % BEAD_COLORS.length];
@@ -178,14 +181,29 @@ export class PhysicsWorld {
     const gravityAccel = this.gravityTilt * 420;
     const netAccel = gravityAccel + this.tideForce;
 
-    // Integrate velocity, gravity tilt, tide current, damping, and kinetic sliding friction
+    // Advance progressive lime plaster drying per rod
+    for (const rod of this.rods) {
+      if (rod.locked) continue;
+      rod.dryness = Math.min(1, rod.dryness + rod.dryRate * clampedDt);
+      if (rod.dryness >= 1) {
+        rod.locked = true;
+      }
+    }
+
+    // Integrate velocity, gravity tilt, tide current, damping, and drying-scaled sliding friction
     for (const bead of this.beads) {
       if (bead === this.draggedBead) continue;
+      const rod = this.rods[bead.rodIndex];
+      if (rod.locked) {
+        bead.vx = 0;
+        continue;
+      }
       bead.vx += netAccel * clampedDt;
 
       if (bead.vx !== 0) {
-        const frictionStep = this.slidingFriction * clampedDt;
-        if (Math.abs(bead.vx) <= frictionStep && Math.abs(netAccel) < this.slidingFriction * 0.6) {
+        const localFriction = this.slidingFriction * (1 + rod.dryness * 2.5);
+        const frictionStep = localFriction * clampedDt;
+        if (Math.abs(bead.vx) <= frictionStep && Math.abs(netAccel) < localFriction * 0.6) {
           bead.vx = 0;
         } else {
           bead.vx -= Math.sign(bead.vx) * frictionStep;
@@ -263,7 +281,7 @@ export class PhysicsWorld {
 
   cycleTileValue(rodIndex) {
     const rod = this.rods[rodIndex];
-    if (!rod) return false;
+    if (!rod || rod.locked) return false;
     const idx = TILE_VALUES.indexOf(rod.value);
     const nextVal = TILE_VALUES[(idx + 1) % TILE_VALUES.length];
     rod.value = nextVal;
@@ -280,7 +298,7 @@ export class PhysicsWorld {
 
   startTileDrag(px, py) {
     const rod = this.pickTile(px, py);
-    if (!rod) return false;
+    if (!rod || rod.locked) return false;
     this.draggedTile = { rodIndex: rod.index, startY: py, moved: false };
     return true;
   }
@@ -339,6 +357,7 @@ export class PhysicsWorld {
   startDrag(px, py) {
     const bead = this.pickBead(px, py);
     if (!bead) return false;
+    if (this.rods[bead.rodIndex].locked) return false;
     this.draggedBead = bead;
     this.dragOffsetX = bead.x - px;
     this.lastDragX = bead.x;
@@ -376,7 +395,7 @@ export class PhysicsWorld {
 
   nudgeRod(rodIndex, direction) {
     const rod = this.rods[rodIndex];
-    if (!rod) return false;
+    if (!rod || rod.locked) return false;
     const row = this.beads
       .filter((b) => b.rodIndex === rodIndex)
       .sort((a, b) => a.order - b.order);

@@ -469,6 +469,14 @@ export class FrescoRenderer {
         ctx.stroke();
       }
 
+      // Progressive drying lime plaster band along the rod
+      if (rod.dryness > 0.02) {
+        ctx.save();
+        ctx.fillStyle = `rgba(242, 236, 224, ${rod.dryness * 0.42})`;
+        ctx.fillRect(rod.xStart, rod.y - 18, (rod.xEnd - rod.xStart) * rod.dryness, 36);
+        ctx.restore();
+      }
+
       // Rod shadow
       ctx.strokeStyle = 'rgba(43, 33, 24, 0.22)';
       ctx.lineWidth = 6;
@@ -497,10 +505,10 @@ export class FrescoRenderer {
       const ty = rod.y - tileSize * 0.5;
 
       ctx.save();
-      ctx.fillStyle = isTileDragged ? '#2d4f6c' : '#3f2c1f';
+      ctx.fillStyle = rod.locked ? '#8a7e6e' : isTileDragged ? '#2d4f6c' : '#3f2c1f';
       this.roundRect(ctx, tx, ty, tileSize, tileSize, 6);
       ctx.fill();
-      ctx.strokeStyle = isTileDragged ? '#f4d380' : 'rgba(245, 235, 216, 0.5)';
+      ctx.strokeStyle = rod.locked ? 'rgba(255, 248, 235, 0.7)' : isTileDragged ? '#f4d380' : 'rgba(245, 235, 216, 0.5)';
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
@@ -508,7 +516,7 @@ export class FrescoRenderer {
       ctx.font = '700 12px Georgia, serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(rod.label, world.frame.x - 4, rod.y + 0.5);
+      ctx.fillText(rod.locked ? '🔒' : rod.label, world.frame.x - 4, rod.y + 0.5);
       ctx.restore();
 
       // Per-rod active sum badge on the right frame edge
