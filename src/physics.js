@@ -97,6 +97,7 @@ export class PhysicsWorld {
     const rodCount = level.rods.length;
     const dryScale = level.dryRateScale ?? 1;
     this.tideStrength = level.tideStrength ?? 140;
+    this.tidePeriod = level.tidePeriod ?? 12;
     this.tideForce = 0;
     this.tideTime = 0;
     this.tidePhase = this.tideStrength === 0 ? 'slack' : 'flood';

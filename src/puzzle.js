@@ -30,13 +30,17 @@ export const LEVELS = [
   },
   {
     id: 3,
-    target: 23,
-    hint: 'Some beads begin balanced on the right. Adjust them to reach 23.',
+    target: 48,
+    tideStrength: 210,
+    tidePeriod: 8,
+    dryRateScale: 1.25,
+    hint: 'Strong shifting tides and 5 linked tracks. Reach 48 before the plaster sets!',
     rods: [
+      { label: '20', value: 20, count: 2, active: 1 },
       { label: '10', value: 10, count: 3, active: 1 },
-      { label: '5', value: 5, count: 2, active: 1 },
-      { label: '2', value: 2, count: 4, active: 0 },
-      { label: '1', value: 1, count: 4, active: 0 },
+      { label: '5', value: 5, count: 3, active: 0 },
+      { label: '2', value: 2, count: 4, active: 2 },
+      { label: '1', value: 1, count: 5, active: 1 },
     ],
   },
   {
