@@ -17,12 +17,15 @@ export const LEVELS = [
   },
   {
     id: 2,
-    target: 14,
-    hint: 'Combine tens and ones across the bronze rods.',
+    target: 27,
+    tideStrength: 165,
+    dryRateScale: 1.0,
+    hint: 'Linked rods shift together under the tide. Balance to 27 before the plaster dries!',
     rods: [
-      { label: '10', value: 10, count: 2, active: 0 },
-      { label: '5', value: 5, count: 2, active: 0 },
-      { label: '1', value: 1, count: 5, active: 0 },
+      { label: '10', value: 10, count: 3, active: 1 },
+      { label: '5', value: 5, count: 3, active: 1 },
+      { label: '2', value: 2, count: 4, active: 0 },
+      { label: '1', value: 1, count: 5, active: 2 },
     ],
   },
   {
