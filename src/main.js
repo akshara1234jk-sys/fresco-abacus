@@ -55,8 +55,13 @@ state.subscribe((snap) => {
   hudLevel.textContent = String(snap.levelId);
   hudTarget.textContent = String(snap.targetSum);
   hudCurrent.textContent = String(snap.currentSum);
-  hudMoves.textContent = String(snap.moves);
-  hudHint.textContent = snap.phase === 'paused' ? 'Paused — press P or click Resume.' : snap.hint;
+  const limit = state.currentLevel.moveLimit;
+  hudMoves.textContent = limit ? `${snap.moves}/${limit}` : String(snap.moves);
+  if (limit && snap.moves >= limit && snap.phase === 'playing') {
+    hudHint.textContent = `Out of moves (${limit}/${limit})! Press R or click Reset to try again.`;
+  } else {
+    hudHint.textContent = snap.phase === 'paused' ? 'Paused — press P or click Resume.' : snap.hint;
+  }
 
   btnPause.textContent = snap.phase === 'paused' ? 'Resume' : 'Pause';
   btnPause.disabled = snap.phase === 'solved';

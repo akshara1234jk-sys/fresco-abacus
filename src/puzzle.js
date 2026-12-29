@@ -45,13 +45,18 @@ export const LEVELS = [
   },
   {
     id: 4,
-    target: 42,
-    hint: 'Balance all four fresco bands to equal 42.',
+    target: 63,
+    tideStrength: 245,
+    tidePeriod: 6,
+    dryRateScale: 1.8,
+    moveLimit: 12,
+    hint: 'Rapid plaster curing & fierce tides! Reach 63 within 12 moves.',
     rods: [
-      { label: '20', value: 20, count: 2, active: 0 },
+      { label: '20', value: 20, count: 3, active: 1 },
       { label: '10', value: 10, count: 3, active: 1 },
-      { label: '5', value: 5, count: 3, active: 0 },
-      { label: '1', value: 1, count: 5, active: 2 },
+      { label: '5', value: 5, count: 3, active: 1 },
+      { label: '2', value: 2, count: 4, active: 1 },
+      { label: '1', value: 1, count: 5, active: 1 },
     ],
   },
 ];
