@@ -21,6 +21,11 @@ export class PhysicsWorld {
     this.beads = [];
     this.links = []; // connected rod pairs: [{ a, b, factor }]
     this.gravityTilt = 0; // -1..1 horizontal gravity bias
+    this.tideTime = 0;
+    this.tidePeriod = 12; // seconds per full ebb/flood cycle
+    this.tideStrength = 140; // peak tide acceleration (px/s²)
+    this.tideForce = 0; // current signed acceleration (+flood right, -ebb left)
+    this.tidePhase = 'slack'; // 'flood' | 'ebb' | 'slack'
     this.damping = 0.94;
     this.slidingFriction = 190; // constant kinetic friction (px/s²) along bronze rods
     this.restitution = 0.42;
@@ -163,16 +168,24 @@ export class PhysicsWorld {
 
   step(dt) {
     const clampedDt = Math.min(dt, 0.05);
-    const gravityAccel = this.gravityTilt * 420;
 
-    // Integrate velocity, gravity tilt, damping, and kinetic sliding friction
+    // Update reversing tide current (alternates smoothly between flood and ebb)
+    this.tideTime += clampedDt;
+    const wave = Math.sin((this.tideTime / this.tidePeriod) * Math.PI * 2);
+    this.tideForce = wave * this.tideStrength;
+    this.tidePhase = Math.abs(wave) < 0.12 ? 'slack' : wave > 0 ? 'flood' : 'ebb';
+
+    const gravityAccel = this.gravityTilt * 420;
+    const netAccel = gravityAccel + this.tideForce;
+
+    // Integrate velocity, gravity tilt, tide current, damping, and kinetic sliding friction
     for (const bead of this.beads) {
       if (bead === this.draggedBead) continue;
-      bead.vx += gravityAccel * clampedDt;
+      bead.vx += netAccel * clampedDt;
 
       if (bead.vx !== 0) {
         const frictionStep = this.slidingFriction * clampedDt;
-        if (Math.abs(bead.vx) <= frictionStep && Math.abs(gravityAccel) < this.slidingFriction * 0.6) {
+        if (Math.abs(bead.vx) <= frictionStep && Math.abs(netAccel) < this.slidingFriction * 0.6) {
           bead.vx = 0;
         } else {
           bead.vx -= Math.sign(bead.vx) * frictionStep;

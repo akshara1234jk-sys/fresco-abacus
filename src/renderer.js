@@ -406,6 +406,33 @@ export class FrescoRenderer {
         : '#9b3d28';
     ctx.textAlign = 'left';
     ctx.fillText(statusText, x + 14, y + 22);
+
+    // Reversing tide current indicator along bottom center of the abacus board
+    const tideNorm = Math.max(-1, Math.min(1, world.tideForce / Math.max(1, world.tideStrength)));
+    const tideLabel =
+      world.tidePhase === 'slack'
+        ? '≈ SLACK TIDE ≈'
+        : world.tidePhase === 'flood'
+          ? 'FLOOD CURRENT →'
+          : '← EBB CURRENT';
+    ctx.font = '600 10px system-ui, sans-serif';
+    ctx.fillStyle =
+      world.tidePhase === 'slack'
+        ? 'rgba(92, 68, 46, 0.65)'
+        : world.tidePhase === 'flood'
+          ? 'rgba(45, 79, 108, 0.8)'
+          : 'rgba(155, 61, 40, 0.8)';
+    ctx.textAlign = 'center';
+    ctx.fillText(tideLabel, midX, y + h - 18);
+
+    // Small proportional current bar
+    const barW = 120;
+    const barY = y + h - 10;
+    ctx.fillStyle = 'rgba(92, 68, 46, 0.16)';
+    ctx.fillRect(midX - barW * 0.5, barY, barW, 3);
+    const fillW = Math.abs(tideNorm) * (barW * 0.5);
+    ctx.fillStyle = tideNorm >= 0 ? '#2d4f6c' : '#b5543c';
+    ctx.fillRect(tideNorm >= 0 ? midX : midX - fillW, barY, fillW, 3);
     ctx.restore();
   }
 
