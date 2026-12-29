@@ -17,6 +17,8 @@ export class GameState {
       hint: LEVELS[0].hint,
       tiltMode: 0, // 0: off, 1: right, -1: left
       selectedRod: 0,
+      totalScore: 0,
+      lastScoreBreakdown: null,
     };
     this.listeners = new Set();
   }
@@ -53,13 +55,23 @@ export class GameState {
     if (changed) this.emit();
   }
 
-  setSum(sum) {
+  setSum(sum, avgDryness = 0) {
     if (this.data.currentSum === sum && this.data.phase !== 'playing') return;
     const solvedNow = this.data.phase === 'playing' && sum === this.data.targetSum;
-    this.patch({
-      currentSum: sum,
-      phase: solvedNow ? 'solved' : this.data.phase,
-    });
+    if (solvedNow) {
+      const baseBonus = 500 * this.currentLevel.id;
+      const moveBonus = Math.max(0, 300 - this.data.moves * 15);
+      const plasterBonus = Math.round(Math.max(0, 1 - avgDryness) * 300);
+      const roundScore = baseBonus + moveBonus + plasterBonus;
+      this.patch({
+        currentSum: sum,
+        phase: 'solved',
+        totalScore: this.data.totalScore + roundScore,
+        lastScoreBreakdown: { baseBonus, moveBonus, plasterBonus, roundScore },
+      });
+      return;
+    }
+    this.patch({ currentSum: sum });
   }
 
   registerMove() {

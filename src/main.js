@@ -11,6 +11,7 @@ const hudLevel = document.getElementById('hud-level');
 const hudTarget = document.getElementById('hud-target');
 const hudCurrent = document.getElementById('hud-current');
 const hudMoves = document.getElementById('hud-moves');
+const hudScore = document.getElementById('hud-score');
 const hudHint = document.getElementById('hud-hint');
 const btnCheckpoint = document.getElementById('btn-checkpoint');
 const btnPause = document.getElementById('btn-pause');
@@ -72,10 +73,13 @@ state.subscribe((snap) => {
   world.gravityTilt = snap.tiltMode * 0.45;
 
   const isSolved = snap.phase === 'solved';
+  hudScore.textContent = String(snap.totalScore);
   btnNext.disabled = !isSolved;
   winBanner.hidden = !isSolved;
-  if (isSolved) {
-    winSummary.textContent = `Solved in ${snap.moves} move${snap.moves === 1 ? '' : 's'}.`;
+  if (isSolved && snap.lastScoreBreakdown) {
+    const b = snap.lastScoreBreakdown;
+    winSummary.textContent =
+      `+${b.roundScore} pts (Base ${b.baseBonus} · Moves ${b.moveBonus} · Wet Plaster ${b.plasterBonus}) in ${snap.moves} move${snap.moves === 1 ? '' : 's'}.`;
   }
 });
 
@@ -252,7 +256,10 @@ function frame(now) {
       world.step(FIXED_DT);
       accumulator -= FIXED_DT;
     }
-    state.setSum(world.computeSum());
+    const avgDryness = world.rods.length
+      ? world.rods.reduce((acc, r) => acc + r.dryness, 0) / world.rods.length
+      : 0;
+    state.setSum(world.computeSum(), avgDryness);
     updateTutorialHint();
   }
 
