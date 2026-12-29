@@ -1,6 +1,7 @@
 import { PhysicsWorld } from './physics.js';
 import { GameState } from './state.js';
 import { FrescoRenderer } from './renderer.js';
+import { FrescoAudio } from './audio.js';
 
 const FIXED_DT = 1 / 60;
 const MAX_FRAME_DT = 0.05;
@@ -16,6 +17,7 @@ const hudTide = document.getElementById('hud-tide');
 const hudDry = document.getElementById('hud-dry');
 const hudLock = document.getElementById('hud-lock');
 const hudHint = document.getElementById('hud-hint');
+const btnAudio = document.getElementById('btn-audio');
 const btnCheckpoint = document.getElementById('btn-checkpoint');
 const btnPause = document.getElementById('btn-pause');
 const btnTilt = document.getElementById('btn-tilt');
@@ -35,6 +37,10 @@ const btnWinNext = document.getElementById('btn-win-next');
 const world = new PhysicsWorld();
 const state = new GameState();
 const renderer = new FrescoRenderer(canvas);
+const audio = new FrescoAudio();
+
+let lastTidePhase = 'slack';
+let lastLockedCount = 0;
 
 let viewW = window.innerWidth;
 let viewH = window.innerHeight;
@@ -89,6 +95,7 @@ state.subscribe((snap) => {
   winBanner.hidden = !(isSolved || isFailed);
 
   if (isSolved && snap.lastScoreBreakdown) {
+    audio.playWin();
     const b = snap.lastScoreBreakdown;
     winBadge.textContent = 'Harmonia';
     winTitle.textContent = 'Puzzle Balanced';
@@ -219,6 +226,11 @@ window.addEventListener('keydown', (event) => {
 });
 
 // UI controls
+btnAudio.addEventListener('click', () => {
+  audio.unlock();
+  const muted = audio.toggleMute();
+  btnAudio.textContent = muted ? 'Sound: Off' : 'Sound: On';
+});
 btnCheckpoint.addEventListener('click', () => {
   if (!world.checkpoint) {
     world.saveCheckpoint();
@@ -334,6 +346,18 @@ function frame(now) {
       if (r.locked || r.dryRate <= 0) continue;
       minRemaining = Math.min(minRemaining, (1 - r.dryness) / r.dryRate);
     }
+    // Sound cues for tide reversal and plaster rod locking
+    if (world.tidePhase !== lastTidePhase && world.tidePhase !== 'slack') {
+      audio.playTideReversal();
+    }
+    lastTidePhase = world.tidePhase;
+
+    const lockedCount = world.rods.filter((r) => r.locked).length;
+    if (lockedCount > lastLockedCount) {
+      audio.playLock();
+    }
+    lastLockedCount = lockedCount;
+
     if (world.rods.length > 0 && world.rods.every((r) => r.locked) && state.data.phase === 'playing') {
       state.fail('All plaster tracks cured and locked.');
     }
@@ -368,7 +392,10 @@ function startLevel(index) {
   loadCurrentLevel();
 }
 
-btnPlay.addEventListener('click', () => startLevel(0));
+btnPlay.addEventListener('click', () => {
+  audio.unlock();
+  startLevel(0);
+});
 btnInstructions.addEventListener('click', () => {
   instructionsPanel.hidden = !instructionsPanel.hidden;
 });
