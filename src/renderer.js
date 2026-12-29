@@ -23,7 +23,7 @@ export class FrescoRenderer {
     ctx.clearRect(0, 0, width, height);
 
     this.drawFrescoBackground(ctx, width, height);
-    this.drawAbacusFrame(ctx, world);
+    this.drawAbacusFrame(ctx, world, state.targetSum);
     this.drawRods(ctx, world, state.selectedRod);
     this.drawBeads(ctx, world, state.phase === 'solved');
     this.drawDustMotes(ctx, width, height, state.phase === 'paused' ? 0 : dt);
@@ -329,7 +329,7 @@ export class FrescoRenderer {
     ctx.restore();
   }
 
-  drawAbacusFrame(ctx, world) {
+  drawAbacusFrame(ctx, world, stateTarget) {
     const { x, y, w, h } = world.frame;
     const outer = 16;
 
@@ -386,11 +386,26 @@ export class FrescoRenderer {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Active-zone subtle label
+    // Active-zone subtle label & live ledger comparison
+    const ledger = world.evaluateLedger(stateTarget ?? 0);
     ctx.font = '600 11px system-ui, sans-serif';
     ctx.fillStyle = 'rgba(45, 79, 108, 0.62)';
     ctx.textAlign = 'right';
     ctx.fillText('ACTIVE SUM →', x + w - 14, y + 22);
+
+    const statusText = ledger.balanced
+      ? 'LEDGER BALANCED'
+      : ledger.delta > 0
+        ? `NEED +${ledger.delta}`
+        : `OVER by ${Math.abs(ledger.delta)}`;
+    ctx.font = '700 11px system-ui, sans-serif';
+    ctx.fillStyle = ledger.balanced
+      ? '#3d6338'
+      : ledger.delta > 0
+        ? '#2d4f6c'
+        : '#9b3d28';
+    ctx.textAlign = 'left';
+    ctx.fillText(statusText, x + 14, y + 22);
     ctx.restore();
   }
 

@@ -392,4 +392,58 @@ export class PhysicsWorld {
     }
     return total;
   }
+
+  /**
+   * Continuously evaluates tile values, individual rod/column totals,
+   * and compares the aggregate total against a target ledger value.
+   */
+  evaluateLedger(targetSum = 0, columnCount = 6) {
+    const rodTotals = [];
+    const columnTotals = Array.from({ length: columnCount }, (_, colIndex) => ({
+      colIndex,
+      count: 0,
+      total: 0,
+    }));
+
+    const x0 = this.frame.x;
+    const span = Math.max(1, this.frame.w);
+    let sum = 0;
+
+    for (const rod of this.rods) {
+      const row = this.beads.filter((b) => b.rodIndex === rod.index);
+      let activeCount = 0;
+
+      for (const bead of row) {
+        const colIdx = Math.max(
+          0,
+          Math.min(columnCount - 1, Math.floor(((bead.x - x0) / span) * columnCount)),
+        );
+        columnTotals[colIdx].count += 1;
+        columnTotals[colIdx].total += rod.value;
+
+        if (bead.x >= rod.dividerX) {
+          activeCount += 1;
+        }
+      }
+
+      const rodTotal = activeCount * rod.value;
+      sum += rodTotal;
+      rodTotals.push({
+        index: rod.index,
+        value: rod.value,
+        activeCount,
+        total: rodTotal,
+      });
+    }
+
+    const delta = targetSum - sum;
+    return {
+      rodTotals,
+      columnTotals,
+      sum,
+      targetSum,
+      delta,
+      balanced: delta === 0,
+    };
+  }
 }
