@@ -231,6 +231,34 @@ window.addEventListener('resize', resizeCanvas);
 /**
  * Main animation loop with fixed-timestep physics accumulator.
  */
+function updateEducationalFeedback(avgDryness) {
+  if (state.currentLevel.tutorial || state.data.phase !== 'playing') return;
+  const limit = state.currentLevel.moveLimit;
+  if (limit && state.data.moves >= limit) return;
+
+  const ledger = world.evaluateLedger(state.data.targetSum);
+  const activeFormula = ledger.rodTotals
+    .filter((r) => r.activeCount > 0)
+    .map((r) => `${r.value}×${r.activeCount}`)
+    .join(' + ');
+  const calcText = activeFormula ? `${activeFormula} = ${ledger.sum}` : '0 active';
+
+  let physicsNote = '';
+  if (avgDryness >= 0.7) {
+    physicsNote = 'Plaster nearly cured — friction is high, act before tracks lock!';
+  } else if (world.tidePhase === 'flood' && Math.abs(world.tideForce) > 110) {
+    physicsNote = 'Flood current pushes counters right →.';
+  } else if (world.tidePhase === 'ebb' && Math.abs(world.tideForce) > 110) {
+    physicsNote = '← Ebb current pulls counters left.';
+  } else if (ledger.delta > 0) {
+    physicsNote = `Need +${ledger.delta} more on the right side.`;
+  } else if (ledger.delta < 0) {
+    physicsNote = `Over by ${Math.abs(ledger.delta)} — slide counters left.`;
+  }
+
+  hudHint.textContent = physicsNote ? `${calcText} · ${physicsNote}` : calcText;
+}
+
 function updateTutorialHint() {
   if (!state.currentLevel.tutorial || state.data.phase !== 'playing') return;
   const ledger = world.evaluateLedger(state.data.targetSum);
@@ -264,6 +292,7 @@ function frame(now) {
       : 0;
     state.setSum(world.computeSum(), avgDryness);
     updateTutorialHint();
+    updateEducationalFeedback(avgDryness);
 
     // Update live telemetry HUD
     hudTide.textContent =
