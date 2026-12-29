@@ -260,6 +260,27 @@ export class PhysicsWorld {
   }
 
   /**
+   * Nudges the nearest bead on the given rod toward the left (-1) or right (+1)
+   * using a physics impulse, supporting keyboard-driven play.
+   */
+  nudgeRod(rodIndex, direction) {
+    const rod = this.rods[rodIndex];
+    if (!rod) return false;
+    const row = this.beads
+      .filter((b) => b.rodIndex === rodIndex)
+      .sort((a, b) => a.order - b.order);
+
+    const candidate = direction > 0
+      ? [...row].reverse().find((b) => b.x < rod.dividerX)
+      : row.find((b) => b.x >= rod.dividerX);
+
+    const target = candidate || (direction > 0 ? row[row.length - 1] : row[0]);
+    if (!target) return false;
+    target.vx += direction * 560;
+    return true;
+  }
+
+  /**
    * Counts beads resting on the right (active) half of each rod and computes the total sum.
    */
   computeSum() {

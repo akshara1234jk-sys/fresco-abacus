@@ -18,15 +18,15 @@ export class FrescoRenderer {
     }));
   }
 
-  render(world, puzzle, width, height, dt) {
+  render(world, state, width, height, dt) {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, width, height);
 
     this.drawFrescoBackground(ctx, width, height);
     this.drawAbacusFrame(ctx, world);
-    this.drawRods(ctx, world);
-    this.drawBeads(ctx, world, puzzle);
-    this.drawDustMotes(ctx, width, height, dt);
+    this.drawRods(ctx, world, state.selectedRod);
+    this.drawBeads(ctx, world, state.phase === 'solved');
+    this.drawDustMotes(ctx, width, height, state.phase === 'paused' ? 0 : dt);
   }
 
   drawFrescoBackground(ctx, w, h) {
@@ -98,8 +98,21 @@ export class FrescoRenderer {
     ctx.restore();
   }
 
-  drawRods(ctx, world) {
+  drawRods(ctx, world, selectedRod = -1) {
     for (const rod of world.rods) {
+      const isSelected = rod.index === selectedRod;
+
+      // Subtle keyboard selection glow
+      if (isSelected) {
+        ctx.strokeStyle = 'rgba(45, 79, 108, 0.22)';
+        ctx.lineWidth = 14;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(rod.xStart, rod.y);
+        ctx.lineTo(rod.xEnd, rod.y);
+        ctx.stroke();
+      }
+
       // Rod shadow
       ctx.strokeStyle = 'rgba(43, 33, 24, 0.22)';
       ctx.lineWidth = 6;
@@ -135,7 +148,7 @@ export class FrescoRenderer {
     }
   }
 
-  drawBeads(ctx, world, puzzle) {
+  drawBeads(ctx, world, isSolved) {
     for (const bead of world.beads) {
       const rod = world.rods[bead.rodIndex];
       const isActive = bead.x >= rod.dividerX;
@@ -167,8 +180,8 @@ export class FrescoRenderer {
       ctx.fill();
 
       // Active glow ring
-      if (isActive || puzzle.solved) {
-        ctx.strokeStyle = puzzle.solved ? 'rgba(244, 211, 128, 0.95)' : 'rgba(247, 241, 229, 0.72)';
+      if (isActive || isSolved) {
+        ctx.strokeStyle = isSolved ? 'rgba(244, 211, 128, 0.95)' : 'rgba(247, 241, 229, 0.72)';
         ctx.lineWidth = isActive ? 2.2 : 1.5;
         ctx.stroke();
       } else {
