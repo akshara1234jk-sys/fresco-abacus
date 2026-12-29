@@ -59,6 +59,22 @@ export const LEVELS = [
       { label: '1', value: 1, count: 5, active: 1 },
     ],
   },
+  {
+    id: 5,
+    target: 77,
+    tideStrength: 270,
+    tidePeriod: 5,
+    dryRateScale: 2.1,
+    moveLimit: 10,
+    hint: 'Ultimate Dome Challenge: balance to 77 in 10 moves before the ledger locks!',
+    rods: [
+      { label: '25', value: 25, count: 3, active: 1 },
+      { label: '10', value: 10, count: 3, active: 1 },
+      { label: '5', value: 5, count: 3, active: 1 },
+      { label: '2', value: 2, count: 4, active: 1 },
+      { label: '1', value: 1, count: 5, active: 1 },
+    ],
+  },
 ];
 
 export class PuzzleState {
